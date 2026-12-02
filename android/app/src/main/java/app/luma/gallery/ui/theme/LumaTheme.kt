@@ -8,6 +8,15 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.luma.gallery.BuildConfig
+import app.luma.gallery.R
+import com.zirakusa.familia.ColorMath
+import com.zirakusa.familia.Familia
+import com.zirakusa.familia.FamiliaApp
+import com.zirakusa.familia.FamiliaColors
+import com.zirakusa.familia.FamiliaHost
 
 object LumaColors {
     val Heart = Color(0xFFE35D6A)
@@ -26,14 +35,22 @@ enum class Accent(val light: Color, val dark: Color, val tintLight: Color, val t
 }
 
 @Composable fun LumaTheme(dark: Boolean = isSystemInDarkTheme(), accent: Accent = Accent.SALVIA, content: @Composable () -> Unit) {
-    val colors = if (dark) darkColorScheme(primary = accent.dark, secondaryContainer = accent.tintDark,
+    Familia.loadOnce(LocalContext.current)
+    // «Mío» (Temas y personalización, from Stone) replaces the accent; the text on it follows its brightness.
+    val custom = Familia.customAccent
+    val colors = if (dark) darkColorScheme(primary = custom ?: accent.dark, secondaryContainer = accent.tintDark,
         background = Color(0xFF0E0F0E), surface = Color(0xFF0E0F0E), surfaceContainerHigh = Color(0xFF232523),
         onBackground = Color(0xFFECEDEA), onSurface = Color(0xFFECEDEA))
-    else lightColorScheme(primary = accent.light, secondaryContainer = accent.tintLight,
+    else lightColorScheme(primary = custom ?: accent.light, secondaryContainer = accent.tintLight,
         background = Color(0xFFFAFAF7), surface = Color(0xFFFAFAF7), surfaceContainerHigh = Color(0xFFECEEE8),
         onBackground = Color(0xFF20231F), onSurface = Color(0xFF20231F))
+        .let { if (custom != null) it.copy(onPrimary = ColorMath.ink(custom)) else it }
     MaterialTheme(colorScheme = colors) {
         // Icons and text outside a Surface (titles, the action pills) follow the theme: white in dark mode.
-        CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
+            FamiliaHost(FamiliaApp(stringResource(R.string.app_name), BuildConfig.VERSION_NAME, "SiriusMagic/galer-a-mcp",
+                stringResource(R.string.privacy_text)), FamiliaColors(colors.background, colors.surfaceContainerHigh, colors.surfaceVariant,
+                colors.onBackground, colors.onSurface.copy(alpha = .7f), colors.primary, colors.onPrimary, light = !dark), content)
+        }
     }
 }

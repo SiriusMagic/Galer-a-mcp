@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import app.luma.gallery.ui.screens.AppLook
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -63,6 +68,25 @@ class ScreenshotsTest {
         compose.runOnIdle { state.viewing = null; state.select(items[0]); state.select(items[1]) }
         compose.onNodeWithContentDescription("2 seleccionadas").assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-select.png")
+    }
+
+    @Test fun settingsShareTheFamilysPages() {
+        val state = GalleryState().apply { show(items); go(Page.SETTINGS) }
+        var mode by mutableStateOf(app.luma.gallery.ui.theme.ThemeMode.SYSTEM)
+        compose.setContent {
+            LumaTheme(dark = false) {
+                LumaApp(state, true, {}, none) { AppLook(mode, app.luma.gallery.ui.theme.Accent.SALVIA, { mode = it }, {}) }
+            }
+        }
+        // Stone's settings, shared by the family (module familia), under Luma's content analysis.
+        listOf("Pantalla inmersiva", "Idioma", "Modo MCP", "Opiniones y sugerencias", "Sobre Galería").forEach {
+            compose.onNodeWithText(it).performScrollTo().assertExists()
+        }
+        onView(isRoot()).captureRoboImage("build/screenshots/luma-settings.png")
+        compose.onNodeWithText("Temas y personalización").performScrollTo().performClick()
+        compose.onNodeWithText("Oscuro").performScrollTo().performClick()
+        assertEquals(app.luma.gallery.ui.theme.ThemeMode.DARK, mode)
+        onView(isRoot()).captureRoboImage("build/screenshots/luma-settings-look.png")
     }
 
     @Test fun darkThemeHasLightIconsAndPinchedMonths() {

@@ -5,3 +5,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Luma"
 include(":app")
+include(":familia")

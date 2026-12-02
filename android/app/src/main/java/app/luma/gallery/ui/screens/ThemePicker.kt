@@ -1,46 +1,38 @@
 package app.luma.gallery.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.ui.theme.Accent
 import app.luma.gallery.ui.theme.ThemeMode
+import androidx.compose.foundation.layout.ColumnScope
+import com.zirakusa.familia.ui.LookPage
+import com.zirakusa.familia.ui.ThemeChoices
+import com.zirakusa.familia.ui.AccentChoices
+import app.luma.gallery.IconCard
+import androidx.compose.material3.MaterialTheme
 
-/** Tema: Sistema · Claro · Oscuro, and the accent color (round swatches). */
-@Composable fun ThemePicker(mode: ThemeMode, accent: Accent, onMode: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeMode.entries.forEach { m ->
-            FilterChip(m == mode, { onMode(m) }, { Text(stringResource(when (m) {
-                ThemeMode.SYSTEM -> R.string.theme_system; ThemeMode.LIGHT -> R.string.theme_light; ThemeMode.DARK -> R.string.theme_dark
-            })) })
-        }
-    }
+/**
+ * Ajustes › Temas y personalización: the family's page (module `familia`, copied from Stone) with Luma's themes, its
+ * accents (light or dark shade, as drawn) plus Stone's «Mío», and the icon. «Restablecer» brings back SYSTEM and SALVIA.
+ */
+@Composable fun ColumnScope.AppLook(mode: ThemeMode, accent: Accent, onMode: (ThemeMode) -> Unit, onAccent: (Accent) -> Unit) {
     val dark = mode == ThemeMode.DARK || (mode == ThemeMode.SYSTEM && isSystemInDarkTheme())
-    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Accent.entries.forEach { a ->
-            val color = if (dark) a.dark else a.light
-            Box(Modifier.size(40.dp).clip(CircleShape).background(color)
-                .border(if (a == accent) 3.dp else 0.dp, MaterialTheme.colorScheme.onBackground, CircleShape).clickable { onAccent(a) },
-                contentAlignment = Alignment.Center) {
-                if (a == accent) Icon(Icons.Default.Check, accentName(a), tint = if (dark) Color.Black else Color.White)
-            }
+    LookPage(theme = {
+        ThemeChoices(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark).map { stringResource(it) }, mode.ordinal) {
+            onMode(ThemeMode.entries[it])
         }
-    }
-    Text(accentName(accent), Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
+    }, accent = {
+        AccentChoices(Accent.entries.map { if (dark) it.dark else it.light }, Accent.entries.map { accentName(it) }, accent.ordinal) {
+            onAccent(Accent.entries[it])
+        }
+    }, icon = {
+        IconCard(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.primary)
+    }, onReset = { onMode(ThemeMode.SYSTEM); onAccent(Accent.SALVIA) })
 }
 
 @Composable private fun accentName(a: Accent) = stringResource(when (a) {

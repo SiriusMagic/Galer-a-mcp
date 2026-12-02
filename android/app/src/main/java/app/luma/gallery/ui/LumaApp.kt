@@ -1,26 +1,26 @@
 package app.luma.gallery.ui
 
+import app.luma.gallery.ui.screens.*
+import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.foundation.layout.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.data.AlbumKind
 import app.luma.gallery.data.Media
-import app.luma.gallery.ui.screens.*
 
 /** Fotos · Álbumes · Memorias · Buscar, Eliminado recientemente, Bóveda, Ajustes, and the viewer on top. */
 @Composable fun LumaApp(state: GalleryState, hasPermission: Boolean, onGrant: () -> Unit, actions: GalleryActions,
-    index: IndexStatus = IndexStatus(), version: String = "", settingsExtra: @Composable ColumnScope.() -> Unit = {}) {
+    index: IndexStatus = IndexStatus(), settingsLook: @Composable ColumnScope.() -> Unit = {}) {
     BackHandler(state.viewing != null || state.selected.isNotEmpty() || state.album != null || state.page != Page.PHOTOS ||
         state.target != null) { state.back() }
     /** Photos waiting for «Mover / Copiar a…» (null: no dialog), and whether «+» only asks a name. */
@@ -32,7 +32,7 @@ import app.luma.gallery.ui.screens.*
         when {
             !hasPermission -> PermissionScreen(onGrant)
             !state.loaded -> EmptyState(stringResource(R.string.loading))
-            state.page == Page.SETTINGS -> SettingsScreen(index, version, actions.indexNow, actions.stopIndex, actions.clearIndex, extra = settingsExtra) {
+            state.page == Page.SETTINGS -> SettingsScreen(index, actions.indexNow, actions.stopIndex, actions.clearIndex, actions.openArka, look = settingsLook) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
             state.page == Page.ALBUMS -> {
