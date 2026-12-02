@@ -1,5 +1,6 @@
 package app.luma.gallery
 
+import androidx.compose.runtime.*
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -10,14 +11,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.*
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.luma.gallery.data.Appearance
 import app.luma.gallery.data.Favorites
-import app.luma.gallery.ui.screens.Group
-import app.luma.gallery.ui.screens.ThemePicker
 import app.luma.gallery.ui.theme.ThemeMode
 import app.luma.gallery.data.Media
 import app.luma.gallery.data.MediaStoreSource
@@ -37,9 +35,14 @@ import app.luma.gallery.ui.theme.LumaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.zirakusa.familia.Languages
+import app.luma.gallery.ui.screens.AppLook
 
 /** FragmentActivity: the vault asks for the phone's lock with BiometricPrompt. */
 class MainActivity : FragmentActivity() {
+    /** Ajustes › Idioma (family module, as in Stone). */
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Languages.wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppIcon.load(this)
@@ -155,21 +158,8 @@ class MainActivity : FragmentActivity() {
                     indexNow = { IndexWorker.runNow(this) },
                     stopIndex = { IndexWorker.stop(this) },
                     clearIndex = { scope.launch { withContext(Dispatchers.IO) { facts.clear() }; reload() } },
-                ), IndexStatus(state.facts.size.coerceAtMost(state.media.size), state.media.size, running), BuildConfigVersion.name(this)) {
-                    Group(androidx.compose.ui.res.stringResource(R.string.mcp_title)) {
-                        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(when {
-                            !McpMode.remote -> R.string.mcp_status_off
-                            McpMode.state == app.luma.gallery.mcp.RelayLink.State.ONLINE -> R.string.mcp_online
-                            McpMode.state == app.luma.gallery.mcp.RelayLink.State.CONNECTING -> R.string.mcp_connecting
-                            else -> R.string.mcp_offline
-                        }) + " · " + androidx.compose.ui.res.stringResource(R.string.mcp_settings_hint))
-                        androidx.compose.material3.Button(::openArka) {
-                            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.mcp_open_arka))
-                        }
-                    }
-                    Group(androidx.compose.ui.res.stringResource(R.string.theme)) {
-                        ThemePicker(mode, accent, { mode = it; appearance.mode = it }, { accent = it; appearance.accent = it })
-                    }
+                ), IndexStatus(state.facts.size.coerceAtMost(state.media.size), state.media.size, running)) {
+                    AppLook(mode, accent, { mode = it; appearance.mode = it }, { accent = it; appearance.accent = it })
                 }
             }
         }
@@ -199,10 +189,4 @@ class MainActivity : FragmentActivity() {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         runCatching { startActivity(Intent.createChooser(intent, null)) }
     }
-}
-
-/** Version shown in Ajustes. */
-object BuildConfigVersion {
-    fun name(context: android.content.Context): String =
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
 }

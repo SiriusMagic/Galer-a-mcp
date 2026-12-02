@@ -1,13 +1,11 @@
 package app.luma.gallery.ui.screens
 
-import app.luma.gallery.IconCard
-
-import androidx.compose.foundation.background
+import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,13 +15,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.luma.gallery.R
 import app.luma.gallery.ui.IndexStatus
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import com.zirakusa.familia.ui.FamiliaPage
+import com.zirakusa.familia.ui.FamiliaPageScreen
+import com.zirakusa.familia.ui.FamiliaSettingsRows
+import com.zirakusa.familia.ui.FamiliaMcp
+import app.luma.gallery.mcp.McpMode
+import app.luma.gallery.mcp.RelayLink
 
-/** Ajustes: the smart search (status, analyze now, stop, forget), privacy and version. */
-@Composable fun SettingsScreen(status: IndexStatus, version: String, onIndexNow: () -> Unit, onStop: () -> Unit, onClear: () -> Unit,
-    modifier: Modifier = Modifier, extra: @Composable ColumnScope.() -> Unit = {}, header: @Composable () -> Unit) {
+/**
+ * Ajustes: Luma's content analysis, then the family's settings from Stone (module `familia`): Temas y personalización
+ * ([look]), Pantalla inmersiva, Idioma, Modo MCP (opens Arka), Opiniones y sugerencias and Sobre Galería.
+ */
+@Composable fun SettingsScreen(status: IndexStatus, onIndexNow: () -> Unit, onStop: () -> Unit, onClear: () -> Unit, openArka: () -> Unit,
+    modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, header: @Composable () -> Unit) {
+    var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
+    page?.let { shown ->
+        FamiliaPageScreen(shown, { page = it }, look)
+        return
+    }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
         header()
-        extra()
         Group(stringResource(R.string.index_title)) {
             Text(stringResource(R.string.index_hint), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
             Text(pluralStringResource(R.plurals.index_progress, status.analyzed, status.analyzed, status.total), Modifier.padding(top = 8.dp),
@@ -35,9 +50,13 @@ import app.luma.gallery.ui.IndexStatus
                 TextButton(onClear, enabled = status.analyzed > 0) { Text(stringResource(R.string.index_clear)) }
             }
         }
-        IconCard(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.primary)
-        Group(stringResource(R.string.privacy)) { Text(stringResource(R.string.privacy_text), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f)) }
-        Group(stringResource(R.string.version)) { Text(version) }
+        val mcp = stringResource(when {
+            !McpMode.remote -> R.string.mcp_status_off
+            McpMode.state == RelayLink.State.ONLINE -> R.string.mcp_online
+            McpMode.state == RelayLink.State.CONNECTING -> R.string.mcp_connecting
+            else -> R.string.mcp_offline
+        })
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(McpMode.remote, mcp, openArka)) }
     }
 }
 
