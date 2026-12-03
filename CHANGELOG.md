@@ -1,3 +1,8 @@
+# Sin publicar
+
+- **Arreglo: mantener pulsada una foto la deja seleccionada.** Al levantar el dedo, el toque de la foto deshacía la
+  selección recién hecha; ahora soltar tras una pulsación larga no cuenta como toque.
+
 # Luma 0.10.0
 
 - **Ajustes de Stone, compartidos por toda la familia** (módulo `familia`, el mismo código en todas las apps): Ajustes

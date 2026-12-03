@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.positionChanged
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
@@ -38,7 +40,25 @@ fun Modifier.pinchSteps(onPinchIn: () -> Unit, onPinchOut: () -> Unit) = pointer
  * and the one under the finger is picked (added to what was already picked). Near the top or bottom edge it scrolls.
  */
 fun Modifier.dragToSelect(grid: LazyGridState, scope: CoroutineScope, order: () -> List<String>, picked: () -> Set<String>,
-    onChange: (Set<String>) -> Unit) = pointerInput(Unit) {
+    onChange: (Set<String>) -> Unit): Modifier {
+    val held = AtomicBoolean(false)
+    // After a long press, lifting the finger is not a tap: the photo's own click would undo the selection just made.
+    return swallowUpAfterLongPress(held).longPressSelect(held, grid, scope, order, picked, onChange)
+}
+
+private fun Modifier.swallowUpAfterLongPress(held: AtomicBoolean) = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (held.get()) event.changes.forEach { if (it.changedToUp()) it.consume() }
+        } while (event.changes.any { it.pressed })
+        held.set(false)
+    }
+}
+
+private fun Modifier.longPressSelect(held: AtomicBoolean, grid: LazyGridState, scope: CoroutineScope, order: () -> List<String>,
+    picked: () -> Set<String>, onChange: (Set<String>) -> Unit) = pointerInput(Unit) {
     var anchor = -1
     var before = emptySet<String>()
     fun keyAt(offset: Offset): String? = grid.layoutInfo.visibleItemsInfo.firstOrNull { item ->
@@ -53,6 +73,7 @@ fun Modifier.dragToSelect(grid: LazyGridState, scope: CoroutineScope, order: () 
     }
     detectDragGesturesAfterLongPress(
         onDragStart = { start ->
+            held.set(true)
             val keys = order()
             anchor = keyAt(start)?.let(keys::indexOf) ?: -1
             before = picked()
