@@ -7,3 +7,4 @@
   y anótalo en `CHANGELOG.md`.
 - Privacidad: solo leer fotos y videos; nada sale del teléfono salvo por el Modo MCP que el usuario active.
 - Firma: la de depuración del entorno, igual que Stone y Gateway Hub (el hub reconoce al mismo desarrollador).
+- Cada función nueva llega con **su herramienta MCP y su intención en Arka** (o el motivo de no tenerla), y se anota en el mapa: `laucher-mcp/MCP-MAPA.md` (`FAMILIA.md` §13; `python3 tools/mcp_map.py`).
