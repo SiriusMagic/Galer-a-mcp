@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import app.luma.gallery.data.Media
@@ -68,6 +70,21 @@ class ScreenshotsTest {
         compose.runOnIdle { state.viewing = null; state.select(items[0]); state.select(items[1]) }
         compose.onNodeWithContentDescription("2 seleccionadas").assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-select.png")
+    }
+
+    /** Holding a photo picks it, and lifting the finger keeps it picked (the release is not a tap that undoes it). */
+    @Test fun longPressKeepsThePhotoSelected() {
+        val state = GalleryState(emptySet()).apply { show(items) }
+        compose.setContent { LumaTheme(dark = false) { LumaApp(state, true, {}, none) } }
+        compose.onNodeWithContentDescription("foto3.jpg").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(setOf(items[2].key), state.selected)
+        compose.onNodeWithContentDescription("1 seleccionada").assertExists()
+        compose.onNodeWithContentDescription("foto4.jpg").performClick()                 // then a tap adds another
+        assertEquals(setOf(items[2].key, items[3].key), state.selected)
+        compose.onNodeWithContentDescription("foto3.jpg").performTouchInput { longClick() } // holding a picked one drops it
+        compose.waitForIdle()
+        assertEquals(setOf(items[3].key), state.selected)
     }
 
     @Test fun settingsShareTheFamilysPages() {
