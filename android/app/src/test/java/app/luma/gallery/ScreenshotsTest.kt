@@ -95,7 +95,7 @@ class ScreenshotsTest {
             }
         }
         // Stone's settings, shared by the family (module familia), under Luma's content analysis.
-        listOf("Pantalla inmersiva", "Idioma", "Modo MCP", "Opiniones y sugerencias", "Sobre Galería").forEach {
+        listOf("Pantalla inmersiva", "Idioma", "Conexión IPC con Gateway Hub", "Opiniones y sugerencias", "Sobre Galería").forEach {
             compose.onNodeWithText(it).performScrollTo().assertExists()
         }
         onView(isRoot()).captureRoboImage("build/screenshots/luma-settings.png")

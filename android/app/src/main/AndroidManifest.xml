@@ -1,12 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- No internet: the tools reach Arka over IPC; ML Kit runs on the phone and its own permission is removed. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <!-- Read photos and videos only; no Internet permission, no ads, no analytics. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <!-- Internet only for Modo MCP (off by default), through the relay. -->
-    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- «Redireccionar a Hub»: only apps signed with the same key (Gateway Hub) get this permission. -->
     <permission android:name="com.zirakusa.gatewayhub.permission.LINK" android:protectionLevel="signature"
@@ -81,8 +81,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- ML Kit's usage reports to Google: their only destination (the «cct» backend) is removed, so with Internet
-             on for Modo MCP they still never leave the phone. Recognition itself runs on the phone and is not affected. -->
+        <!-- ML Kit's usage reports to Google: their only destination (the «cct» backend) is removed, so they never leave the phone
+             (Luma has no internet at all). Recognition itself runs on the phone and is not affected. -->
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="merge">
             <meta-data android:name="backend:com.google.android.datatransport.cct.CctBackendFactory" tools:node="remove" />
         </service>

@@ -12,11 +12,11 @@ ChatGPT…) pueda **buscar tus fotos sin verlas**: Luma guarda en el teléfono u
   Más álbumes), Eliminado recientemente con restaurar, visor con menú ⋮ y Detalles, y Ajustes.
 - **Nuevo álbum, Mover y Copiar**, **Ocultar** en una **Bóveda** con el bloqueo del teléfono, **Exportar a PDF** y
   **Memorias** (un día como hoy, meses y temas).
-- **Modo MCP:** tu IA busca en tus fotos sin verlas (`gallery_*`), con tokens LLM/Hub o **Redireccionar a Hub**.
+- **Herramientas para Arka (IPC firmado):** tu IA busca en tus fotos sin verlas (`gallery_*`), solo a través de Arka.
 - Temas, pellizcar por meses/años, deslizar para seleccionar, videos dentro de Luma y «Abrir con» con Stone primero.
-- Solo permiso de **leer fotos y videos**; internet solo para el Modo MCP (apagado por defecto). Sin anuncios.
+- Solo permiso de **leer fotos y videos**; sin permiso de internet. Sin anuncios.
 
-APK: [`android/Luma-0.6.2.apk`](android/Luma-0.6.2.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
+APK: [`android/Luma-0.12.0.apk`](android/Luma-0.12.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
 
 ## Compilar y probar
 
@@ -29,4 +29,4 @@ Las capturas de las pantallas quedan en `android/app/build/screenshots/`.
 
 ## Siguiente
 
-Ver [ROADMAP.md](ROADMAP.md): Modo MCP (tokens, permisos, analítica, «Redireccionar a Hub») y búsqueda por vectores.
+Ver [ROADMAP.md](ROADMAP.md): herramientas MCP (ahora por IPC con Arka) y búsqueda por vectores.

@@ -1,3 +1,13 @@
+# Luma 0.12.0: conexión IPC con Gateway Hub
+
+- **Sin Modo MCP, relay ni tokens:** las herramientas de Luma solo llegan a **Arka (Gateway Hub)** por IPC nativo de
+  Android firmado (`FAMILIA.md` §3): solo el paquete oficial de Arka con la misma firma, cada petición firmada con
+  HMAC-SHA256 por sesión y sin puertos ni enlace público.
+- **Ajustes › «Conexión IPC con Gateway Hub»:** un interruptor (apagado de fábrica), «Ir al Hub» y las últimas llamadas
+  (cuándo, qué herramienta, resultado; nunca argumentos ni respuestas). Si Arka deja de llegar a Luma, enciéndelo.
+- Se borran del teléfono el token y la clave del relay que guardaba la versión anterior.
+- **Sin permiso de internet:** Luma ya no lo necesita.
+
 # Luma 0.11.0
 
 - **Arreglo: mantener pulsada una foto la deja seleccionada.** Al levantar el dedo, el toque de la foto deshacía la
