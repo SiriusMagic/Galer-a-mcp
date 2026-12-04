@@ -118,9 +118,6 @@
     <string name="accent_sunset">Atardecer</string>
     <string name="accent_lavender">Lavanda</string>
     <string name="accent_graphite">Grafito</string>
-    <string name="mcp_online">Conectado a internet</string>
-    <string name="mcp_connecting">Conectando…</string>
-    <string name="mcp_offline">Sin conexión</string>
     <string name="hub_link_permission">Vincular con Gateway Hub</string>
     <string name="open_with_none">Ninguna app instalada puede abrirlo.</string>
     <string name="open_with_ours">Recomendado · mismo desarrollador</string>

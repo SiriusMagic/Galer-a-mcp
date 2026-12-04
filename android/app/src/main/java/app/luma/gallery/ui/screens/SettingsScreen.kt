@@ -1,6 +1,7 @@
 package app.luma.gallery.ui.screens
 
 import androidx.compose.material3.*
+import com.zirakusa.familia.hub.HubIpc
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -23,8 +24,6 @@ import com.zirakusa.familia.ui.FamiliaPage
 import com.zirakusa.familia.ui.FamiliaPageScreen
 import com.zirakusa.familia.ui.FamiliaSettingsRows
 import com.zirakusa.familia.ui.FamiliaMcp
-import app.luma.gallery.mcp.McpMode
-import app.luma.gallery.mcp.RelayLink
 
 /**
  * Ajustes: Luma's content analysis, then the family's settings from Stone (module `familia`): Temas y personalización
@@ -50,13 +49,8 @@ import app.luma.gallery.mcp.RelayLink
                 TextButton(onClear, enabled = status.analyzed > 0) { Text(stringResource(R.string.index_clear)) }
             }
         }
-        val mcp = stringResource(when {
-            !McpMode.remote -> R.string.mcp_status_off
-            McpMode.state == RelayLink.State.ONLINE -> R.string.mcp_online
-            McpMode.state == RelayLink.State.CONNECTING -> R.string.mcp_connecting
-            else -> R.string.mcp_offline
-        })
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(McpMode.remote, mcp, openArka)) }
+        val mcp = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, mcp, ipc = true) { page = FamiliaPage.HUB }) }
     }
 }
 
