@@ -15,7 +15,6 @@ import app.luma.gallery.data.Media
 import app.luma.gallery.ui.GalleryState
 import app.luma.gallery.ui.LumaApp
 import app.luma.gallery.ui.GalleryActions
-import app.luma.gallery.ui.IndexStatus
 import app.luma.gallery.ui.Page
 import app.luma.gallery.ui.theme.LumaTheme
 import com.github.takahirom.roborazzi.captureRoboImage
