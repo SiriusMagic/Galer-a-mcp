@@ -7,7 +7,6 @@ import app.luma.gallery.data.Media
 import app.luma.gallery.data.Memories
 import app.luma.gallery.data.Memory
 import app.luma.gallery.data.Vault
-import app.luma.gallery.index.Facts
 import app.luma.gallery.ui.GalleryState
 import app.luma.gallery.ui.Page
 import kotlinx.coroutines.runBlocking
@@ -29,19 +28,16 @@ class OrganizeTest {
     private fun item(id: Long, date: LocalDate, folder: String = "Camera") =
         Media(id, Uri.parse("content://media/$id"), "IMG_$id.jpg", folder, at(date) / 1000, false, takenAt = at(date))
 
-    @Test fun memoriesOnThisDayMonthsAndThemes() {
+    @Test fun memoriesOnThisDayAndMonths() {
         val today = LocalDate.of(2026, 11, 20)
         val lastYear = (1L..2L).map { item(it, LocalDate.of(2025, 11, 19)) }
         val november = (10L..16L).map { item(it, LocalDate.of(2026, 11, 1)) }
-        val dogs = (20L..24L).map { item(it, LocalDate.of(2026, 3, 1)) }
-        val facts = dogs.associate { it.key to Facts(it.key, mapOf("dog" to .9f), "", 0) }
-        val built = Memories.build(lastYear + november + dogs, facts, today, ZoneOffset.UTC)
-        assertEquals(listOf(Memory.Kind.ON_THIS_DAY, Memory.Kind.MONTH, Memory.Kind.THEME), built.map { it.kind })
+        val march = (20L..24L).map { item(it, LocalDate.of(2026, 3, 1)) }
+        val built = Memories.build(lastYear + november + march, today, ZoneOffset.UTC)
+        assertEquals(listOf(Memory.Kind.ON_THIS_DAY, Memory.Kind.MONTH), built.map { it.kind })
         assertEquals(2025, built[0].year)
         assertEquals(2026 to 11, built[1].year to built[1].month)        // March has 5 items: not a month memory
-        assertEquals("dog", built[2].label)
-        assertEquals(5, built[2].items.size)
-        assertTrue(Memories.build(november.take(3), emptyMap(), today, ZoneOffset.UTC).isEmpty())
+        assertTrue(Memories.build(november.take(3), today, ZoneOffset.UTC).isEmpty())
     }
 
     @Test fun albumNamesAreSafeFolders() {

@@ -12,8 +12,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import app.luma.gallery.data.Appearance
 import app.luma.gallery.data.Favorites
 import app.luma.gallery.ui.theme.ThemeMode
@@ -24,12 +22,9 @@ import app.luma.gallery.data.Opener
 import app.luma.gallery.data.Openers
 import app.luma.gallery.ui.screens.OpenWithDialog
 import app.luma.gallery.data.Vault
-import app.luma.gallery.index.IndexWorker
 import app.luma.gallery.mcp.McpMode
-import app.luma.gallery.index.SqlFacts
 import app.luma.gallery.ui.GalleryActions
 import app.luma.gallery.ui.GalleryState
-import app.luma.gallery.ui.IndexStatus
 import app.luma.gallery.ui.LumaApp
 import app.luma.gallery.ui.theme.LumaTheme
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +44,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         val favorites = Favorites(this)
         val source = MediaStoreSource(this)
-        val facts = SqlFacts(this)
         val writer = MediaWriter(this)
         val vault = Vault(this, writer)
-        IndexWorker.schedule(this)
         McpMode.load(this)
         val appearance = Appearance(this)
         setContent {
@@ -71,7 +64,6 @@ class MainActivity : FragmentActivity() {
                 fun reload() = scope.launch {
                     if (!granted) return@launch
                     state.show(source.load(), if (Build.VERSION.SDK_INT >= 30) source.load(trashed = true) else emptyList())
-                    state.showFacts(withContext(Dispatchers.IO) { facts.all() })
                     state.showHidden(withContext(Dispatchers.IO) { vault.list() })
                 }
                 /** What to do once Android's confirmation comes back (moving needs write access; hiding deletes originals). */
@@ -94,9 +86,6 @@ class MainActivity : FragmentActivity() {
                 fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
                 // Coming back to Luma (a photo taken, deleted elsewhere, access changed) shows the current state.
                 LifecycleResumeEffect(Unit) { granted = MediaAccess.granted(this@MainActivity); reload(); onPauseOrDispose { } }
-                val work by remember { WorkManager.getInstance(this).getWorkInfosForUniqueWorkFlow(IndexWorker.NOW) }.collectAsState(emptyList())
-                val running = work.any { it.state == WorkInfo.State.RUNNING }
-                LaunchedEffect(running) { if (!running) reload() } // new facts when an analysis ends
                 val uris = { items: List<Media> -> items.map { it.uri } }
                 opening?.let { (item, apps) ->
                     OpenWithDialog(apps, { app ->
@@ -155,10 +144,7 @@ class MainActivity : FragmentActivity() {
                     unhide = { list -> scope.launch { vault.restore(list).let { n -> say(resources.getQuantityString(R.plurals.unhidden, n, n)) }; reload() } },
                     eraseHidden = { list -> scope.launch { vault.erase(list); reload() } },
                     openArka = ::openArka,
-                    indexNow = { IndexWorker.runNow(this) },
-                    stopIndex = { IndexWorker.stop(this) },
-                    clearIndex = { scope.launch { withContext(Dispatchers.IO) { facts.clear() }; reload() } },
-                ), IndexStatus(state.facts.size.coerceAtMost(state.media.size), state.media.size, running)) {
+                )) {
                     AppLook(mode, accent, { mode = it; appearance.mode = it }, { accent = it; appearance.accent = it })
                 }
             }

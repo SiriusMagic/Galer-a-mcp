@@ -6,7 +6,7 @@
     <string name="back">Back</string>
     <string name="loading">Loading your photos…</string>
     <string name="no_photos">Your photos will appear here</string>
-    <string name="search_hint">Search “dog”, “beach”, “receipt”…</string>
+    <string name="search_hint">Search by name or album…</string>
     <string name="search_none">Nothing matches your search</string>
     <string name="favorite">Favorite</string>
     <string name="share">Share</string>
@@ -29,19 +29,10 @@
     <string name="album_camera">Camera</string>
     <string name="album_videos">Videos</string>
     <string name="album_screenshots">Screenshots</string>
-    <string name="index_title">Smart search</string>
-    <string name="index_hint">Gallery looks at your photos on the phone (no internet) so you can search by what they show: “dog”, “beach”, “receipt”. It runs by itself while the phone charges with the screen off.</string>
-    <string name="index_now">Analyze now</string>
-    <string name="index_stop">Stop</string>
-    <string name="index_clear">Forget analysis</string>
     <string name="privacy_text">Your photos never leave the phone. No ads, no cloud copies. Only if you turn on MCP mode can your AI query data about your photos (never the images) through the link and token you give it.</string>
     <plurals name="selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
-    </plurals>
-    <plurals name="index_progress">
-        <item quantity="one">%1$d of %2$d analyzed</item>
-        <item quantity="other">%1$d of %2$d analyzed</item>
     </plurals>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -58,10 +49,6 @@
     <string name="detail_size">Size</string>
     <string name="detail_resolution">Resolution</string>
     <string name="detail_duration">Length</string>
-    <string name="detail_seen">Gallery sees</string>
-    <string name="detail_text">Text in the image</string>
-    <string name="detail_not_yet">Not analyzed yet</string>
-    <string name="detail_nothing">Nothing recognizable</string>
     <string name="memories">Memories</string>
     <string name="memories_empty">No memories yet. They appear with more photos and once the smart search analyzes them.</string>
     <string name="memory_on_this_day">On this day · %1$d</string>

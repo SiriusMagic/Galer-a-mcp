@@ -58,13 +58,13 @@ class ScreenshotsTest {
         compose.onAllNodesWithText("Memorias").onFirst().assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-memories.png")
         compose.runOnIdle { state.go(Page.SEARCH) }
-        compose.onNodeWithText("Búsqueda inteligente").assertExists()
+        compose.onNodeWithText("Busca por nombre o álbum…").assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-search.png")
         compose.runOnIdle { state.go(Page.PHOTOS); state.viewing = items[0] }
         compose.onNodeWithText("Detalles").assertDoesNotExist()
         compose.onNodeWithContentDescription("Más").performClick()
         compose.onNodeWithText("Detalles").performClick()
-        compose.onNodeWithText("Aún sin analizar").assertExists()
+        compose.onNodeWithText("Nombre").assertExists()
         compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("build/screenshots/luma-details.png")
         compose.runOnIdle { state.viewing = null; state.select(items[0]); state.select(items[1]) }
         compose.onNodeWithContentDescription("2 seleccionadas").assertExists()

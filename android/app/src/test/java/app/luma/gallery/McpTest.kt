@@ -2,7 +2,6 @@ package app.luma.gallery
 
 import android.net.Uri
 import app.luma.gallery.data.Media
-import app.luma.gallery.index.Facts
 import app.luma.gallery.mcp.Access
 import app.luma.gallery.mcp.GalleryData
 import app.luma.gallery.mcp.McpHandler
@@ -28,8 +27,6 @@ class McpTest {
     private val data = object : GalleryData {
         var favs = setOf<String>()
         override suspend fun media() = listOf(dog, receipt)
-        override suspend fun facts() = mapOf(dog.key to Facts(dog.key, mapOf("dog" to .93f), "", 0),
-            receipt.key to Facts(receipt.key, mapOf("paper" to .8f), "SUPERMERCADO TOTAL 23,50", 0))
         override fun favorites() = favs
         override fun setFavorite(key: String, on: Boolean) { favs = if (on) favs + key else favs - key }
     }
@@ -61,13 +58,11 @@ class McpTest {
         assertTrue(result(call(writer, "tools/list")).getJSONArray("tools").toString().contains("gallery_favorite"))
     }
 
-    @Test fun searchFindsBySpanishWordsAndTextWithoutTheImage() {
-        val found = tool(reader, "gallery_search", JSONObject().put("query", "perro")).getJSONObject("structuredContent").getJSONArray("results")
-        assertEquals(1, found.length()); assertEquals("i1", found.getJSONObject(0).getString("id"))
-        assertEquals("perro", found.getJSONObject(0).getJSONArray("sees").getString(0))
-        val text = tool(reader, "gallery_search", JSONObject().put("query", "supermercado")).getJSONObject("structuredContent")
-        assertTrue(text.getJSONArray("results").getJSONObject(0).getString("text").contains("TOTAL"))
-        assertFalse(text.toString().contains("content://"))                                      // no way to the picture
+    @Test fun searchFindsByNameOrAlbumWithoutTheImage() {
+        val found = tool(reader, "gallery_search", JSONObject().put("query", "whatsapp")).getJSONObject("structuredContent").getJSONArray("results")
+        assertEquals(1, found.length()); assertEquals("i2", found.getJSONObject(0).getString("id"))
+        assertEquals("whatsapp", found.getJSONObject(0).getJSONArray("matched").getString(0))
+        assertFalse(found.toString().contains("content://"))                                     // no way to the picture
     }
 
     @Test fun badArgumentsNotFoundAndReadOnlyAreErrorsTheAiCanRead() {

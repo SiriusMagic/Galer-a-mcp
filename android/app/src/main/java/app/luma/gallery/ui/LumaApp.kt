@@ -20,7 +20,7 @@ import app.luma.gallery.data.Media
 
 /** Fotos · Álbumes · Memorias · Buscar, Eliminado recientemente, Bóveda, Ajustes, and the viewer on top. */
 @Composable fun LumaApp(state: GalleryState, hasPermission: Boolean, onGrant: () -> Unit, actions: GalleryActions,
-    index: IndexStatus = IndexStatus(), settingsLook: @Composable ColumnScope.() -> Unit = {}) {
+    settingsLook: @Composable ColumnScope.() -> Unit = {}) {
     BackHandler(state.viewing != null || state.selected.isNotEmpty() || state.album != null || state.page != Page.PHOTOS ||
         state.target != null) { state.back() }
     /** Photos waiting for «Mover / Copiar a…» (null: no dialog), and whether «+» only asks a name. */
@@ -32,7 +32,7 @@ import app.luma.gallery.data.Media
         when {
             !hasPermission -> PermissionScreen(onGrant)
             !state.loaded -> EmptyState(stringResource(R.string.loading))
-            state.page == Page.SETTINGS -> SettingsScreen(index, actions.indexNow, actions.stopIndex, actions.clearIndex, actions.openArka, look = settingsLook) {
+            state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
             state.page == Page.ALBUMS -> {
@@ -50,7 +50,7 @@ import app.luma.gallery.data.Media
             state.page == Page.VAULT && state.vaultOpen -> VaultScreen(state.hidden, state.vaultPicked, state::pickHidden) {
                 Header(stringResource(R.string.vault), { state.back() }) {}
             }
-            else -> Grid(state, select, settings, index)
+            else -> Grid(state, select, settings)
         }
         if (hasPermission && state.page != Page.SETTINGS) Bars(state, actions) { toAlbum = it; naming = false }
     }
@@ -61,7 +61,7 @@ import app.luma.gallery.data.Media
             onCopy = { name -> toAlbum = null; actions.copy(items, name); state.clearSelection() })
     }
     state.viewing?.let { item ->
-        Viewer(state.visible.ifEmpty { listOf(item) }, item, state.favorites, state.facts,
+        Viewer(state.visible.ifEmpty { listOf(item) }, item, state.favorites,
             ViewerActions(state::toggleFavorite, { actions.share(listOf(it)) }, { if (it.isVideo) actions.edit(it) else state.editing = it }, actions.trash?.let { t -> { m -> t(listOf(m)) } },
                 actions.wallpaper, actions.copyClipboard, actions.openWith, toAlbum = { toAlbum = listOf(it); naming = false },
                 hide = { actions.hide(listOf(it)) }, pdf = { actions.pdf(listOf(it)) }),
@@ -110,7 +110,7 @@ import app.luma.gallery.data.Media
 }
 
 /** Fotos (by day), an album, a memory, the search results or the trash: one grid with its own header. */
-@Composable private fun Grid(state: GalleryState, select: @Composable RowScope.() -> Unit, settings: @Composable RowScope.() -> Unit, index: IndexStatus) {
+@Composable private fun Grid(state: GalleryState, select: @Composable RowScope.() -> Unit, settings: @Composable RowScope.() -> Unit) {
     val title = when {
         state.target != null -> stringResource(R.string.pick_for, state.target!!)
         state.page == Page.SEARCH -> stringResource(R.string.search)
@@ -132,7 +132,7 @@ import app.luma.gallery.data.Media
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Header(title, if (back) ({ state.back() }) else null) { if (state.target == null) { select(); settings() } }
-                if (state.page == Page.SEARCH) SearchBox(state.query, { state.query = it }, state.suggestions, index, state.query.isBlank())
+                if (state.page == Page.SEARCH) SearchBox(state.query, { state.query = it })
                 if (state.page == Page.TRASH) Text(stringResource(R.string.trash_hint), Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
             }

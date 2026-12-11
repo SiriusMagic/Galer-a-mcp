@@ -28,10 +28,4 @@ class GalleryActions(
     val eraseHidden: (List<app.luma.gallery.data.Hidden>) -> Unit = {},
     /** Modo MCP: opens Arka, where it is turned on. */
     val openArka: () -> Unit = {},
-    val indexNow: () -> Unit = {},
-    val stopIndex: () -> Unit = {},
-    val clearIndex: () -> Unit = {},
 )
-
-/** How far the content index is: [analyzed] of [total] photos; [running] while the analysis works now. */
-data class IndexStatus(val analyzed: Int = 0, val total: Int = 0, val running: Boolean = false)

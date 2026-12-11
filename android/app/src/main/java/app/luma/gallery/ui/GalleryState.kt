@@ -10,7 +10,6 @@ import app.luma.gallery.data.Memory
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
 import app.luma.gallery.index.ContentSearch
-import app.luma.gallery.index.Facts
 
 enum class Page { PHOTOS, ALBUMS, MEMORIES, SEARCH, TRASH, VAULT, SETTINGS }
 
@@ -20,8 +19,6 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     var trash by mutableStateOf(emptyList<Media>()); private set
     var loaded by mutableStateOf(false); private set
     var favorites by mutableStateOf(favorites); private set
-    /** What the index knows, by [Media.key]. */
-    var facts by mutableStateOf(emptyMap<String, Facts>()); private set
     var page by mutableStateOf(Page.PHOTOS); private set
     var album by mutableStateOf<String?>(null); private set
     var query by mutableStateOf("")
@@ -48,7 +45,6 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     }
     /** Favorites changed elsewhere (an AI through Modo MCP). */
     fun showFavorites(keys: Set<String>) { favorites = keys }
-    fun showFacts(all: List<Facts>) { facts = all.associateBy { it.key } }
     fun showHidden(items: List<Hidden>) { hidden = items; vaultPicked = vaultPicked.filterTo(HashSet()) { id -> items.any { it.id == id } } }
     fun unlockVault() { vaultOpen = true; page = Page.VAULT; selected = emptySet() }
     fun lockVault() { vaultOpen = false; vaultPicked = emptySet(); if (page == Page.VAULT) page = Page.ALBUMS }
@@ -56,16 +52,15 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     val hiddenPicked: List<Hidden> get() = hidden.filter { it.id in vaultPicked }
     fun clearHiddenPick() { vaultPicked = emptySet() }
 
-    val memories: List<Memory> get() = Memories.build(media, facts)
+    val memories: List<Memory> get() = Memories.build(media)
     fun openMemory(id: String?) { memory = id; selected = emptySet() }
     /** «+»: name a new album, then pick the photos for it in Fotos. */
     fun startNewAlbum(name: String) { target = name; page = Page.PHOTOS; album = null; selected = emptySet() }
     fun finishNewAlbum() { target = null; selected = emptySet() }
 
     val albums: Pair<List<Album>, List<Album>> get() = Library.albums(media, favorites)
-    /** Search by content (index) and, for photos not analyzed yet, by name or album. */
-    val hits: List<ContentSearch.Hit> get() = ContentSearch.search(query, media, facts)
-    val suggestions: List<String> get() = ContentSearch.suggestions(facts.values)
+    /** Search by file name or album. */
+    val hits: List<ContentSearch.Hit> get() = ContentSearch.search(query, media)
     /** What the grid shows on Fotos (or inside an album) and in the trash. */
     val visible: List<Media> get() = when (page) {
         Page.SEARCH -> hits.map { it.media }

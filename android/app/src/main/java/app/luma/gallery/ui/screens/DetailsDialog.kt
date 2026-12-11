@@ -16,16 +16,12 @@ import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
-import app.luma.gallery.index.Facts
-import app.luma.gallery.index.Labels
 import java.text.DateFormat
 import java.util.Date
 
-/** Detalles: file data, and what the smart search found in it (what the AI will be able to search for). */
-@Composable fun DetailsDialog(item: Media, facts: Facts?, onClose: () -> Unit) {
+/** Detalles: the file's data. */
+@Composable fun DetailsDialog(item: Media, onClose: () -> Unit) {
     val context = LocalContext.current
-    val notYet = stringResource(R.string.detail_not_yet)
-    val nothing = stringResource(R.string.detail_nothing)
     val rows = buildList {
         add(R.string.detail_name to item.name)
         add(R.string.detail_date to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(item.takenAt)))
@@ -33,9 +29,6 @@ import java.util.Date
         if (item.size > 0) add(R.string.detail_size to Formatter.formatShortFileSize(context, item.size))
         if (item.width > 0) add(R.string.detail_resolution to "${item.width} × ${item.height}")
         if (item.isVideo) add(R.string.detail_duration to Library.duration(item.durationMs))
-        add(R.string.detail_seen to (facts?.labels?.entries?.sortedByDescending { it.value }?.joinToString { Labels.spanish(it.key) }
-            ?.ifBlank { null } ?: if (facts == null) notYet else nothing))
-        facts?.text?.takeIf { it.isNotBlank() }?.let { add(R.string.detail_text to it.take(300)) }
     }
     AlertDialog(onClose, confirmButton = { TextButton(onClose) { Text(stringResource(R.string.close)) } },
         title = { Text(stringResource(R.string.details)) },

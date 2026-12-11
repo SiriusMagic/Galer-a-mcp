@@ -23,12 +23,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.luma.gallery.R
 import app.luma.gallery.data.Memory
-import app.luma.gallery.index.Labels
 import coil.compose.AsyncImage
 import java.time.Month
 import java.time.format.TextStyle
 
-/** Memorias: big cards («Un día como hoy», the last months, things that appear a lot); a tap opens its photos. */
+/** Memorias: big cards («Un día como hoy», the last months); a tap opens its photos. */
 @Composable fun MemoriesScreen(memories: List<Memory>, onOpen: (String) -> Unit, modifier: Modifier = Modifier, header: @Composable () -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item { header() }
@@ -53,5 +52,4 @@ import java.time.format.TextStyle
     Memory.Kind.ON_THIS_DAY -> stringResource(R.string.memory_on_this_day, memory.year)
     Memory.Kind.MONTH -> Month.of(memory.month).getDisplayName(TextStyle.FULL_STANDALONE, LocalConfiguration.current.locales[0])
         .replaceFirstChar { it.titlecase() } + " " + memory.year
-    Memory.Kind.THEME -> Labels.spanish(memory.label).replaceFirstChar { it.titlecase() }
 }

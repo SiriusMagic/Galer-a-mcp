@@ -24,7 +24,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.luma.gallery.R
 import app.luma.gallery.data.Media
-import app.luma.gallery.index.Facts
 import app.luma.gallery.ui.theme.LumaColors
 import coil.compose.AsyncImage
 import java.text.DateFormat
@@ -37,7 +36,7 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
     val hide: (Media) -> Unit = {}, val pdf: (Media) -> Unit = {})
 
 /** Full screen, black, swipe between items; date on top; share · heart · edit · delete · more at the bottom. */
-@Composable fun Viewer(items: List<Media>, start: Media, favorites: Set<String>, facts: Map<String, Facts>, actions: ViewerActions,
+@Composable fun Viewer(items: List<Media>, start: Media, favorites: Set<String>, actions: ViewerActions,
     onShowing: (Media) -> Unit, onClose: () -> Unit) {
     val first = items.indexOfFirst { it.key == start.key }.coerceAtLeast(0)
     val pager = rememberPagerState(first) { items.size }
@@ -94,7 +93,7 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                     }
                 }
             }
-            if (details) DetailsDialog(item, facts[item.key]) { details = false }
+            if (details) DetailsDialog(item) { details = false }
         }
     }
 }

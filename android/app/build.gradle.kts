@@ -12,9 +12,9 @@ android {
         applicationId = "app.luma.gallery"
         minSdk = 29 // RELATIVE_PATH (albums by folder) and scoped storage
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.12.0"
-        // ML Kit's on-device models are native code: only 64-bit ARM phones (all recent ones), so the APK stays small.
+        versionCode = 17
+        versionName = "0.13.0"
+        // Native code only for 64-bit ARM phones (all recent ones); Luma has no native libraries of its own now.
         ndk { abiFilters += "arm64-v8a" }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -31,7 +31,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    // Phone app built for 64-bit ARM only (see abiFilters); ChromeOS/x86 would add ~23 MB of ML Kit code.
     lint { disable += "ChromeOsAbiSupport" }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -56,12 +55,6 @@ dependencies {
     // Videos play inside Luma (same Media3 as Stone).
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
-    // On-device only (bundled models, no internet): what a photo shows and the text inside it.
-    implementation("com.google.mlkit:image-labeling:17.0.9")
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
-    // Indexing runs in the background while charging with the screen off.
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
     // Bóveda: the phone's own lock (fingerprint, face, PIN…).
     implementation("androidx.biometric:biometric:1.1.0")
     testImplementation("junit:junit:4.13.2")

@@ -1,3 +1,17 @@
+# Luma 0.13.0: sin ML Kit, APK casi cinco veces más pequeño
+
+- **Adiós a ML Kit:** Luma ya no analiza las fotos en el teléfono ni lee el texto que tienen. Se quitan las librerías
+  de reconocimiento (OCR y etiquetas), el trabajo en segundo plano que las usaba y la base de datos de análisis.
+  El APK pasa de unos 33 MB a unos 6 MB.
+- **Búsqueda por nombre o álbum:** Buscar encuentra fotos y videos por el nombre del archivo o de la carpeta, con
+  acentos ignorados (todas las palabras deben aparecer). Ya no busca por lo que se ve ni por el texto de la imagen.
+- **Memorias:** quedan «Un día como hoy» y los meses con muchas fotos; desaparecen las memorias por tema.
+- **Detalles** ya no muestra «Galería ve» ni el texto de la imagen.
+- **Herramientas MCP:** `gallery_search` busca por nombre o álbum; `gallery_info` y `gallery_stats` ya no traen
+  etiquetas, texto ni fotos analizadas.
+- **Ajustes:** se va «Búsqueda inteligente» (Analizar ahora, Detener, Borrar análisis).
+- **Sin cambios de permisos:** sigue sin permiso de internet.
+
 # Luma 0.12.0: conexión IPC con Gateway Hub
 
 - **Sin Modo MCP, relay ni tokens:** las herramientas de Luma solo llegan a **Arka (Gateway Hub)** por IPC nativo de

@@ -6,7 +6,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
-import app.luma.gallery.ui.IndexStatus
 import app.luma.gallery.ui.screens.SearchBox
 import app.luma.gallery.ui.theme.LumaTheme
 import org.junit.Assert.assertEquals
@@ -24,7 +23,7 @@ class SearchBoxTest {
 
     @Test fun broomClearsTheSearch() {
         var query by mutableStateOf("")
-        compose.setContent { LumaTheme { SearchBox(query, { query = it }, emptyList(), IndexStatus(), showHelp = false) } }
+        compose.setContent { LumaTheme { SearchBox(query, { query = it }) } }
         compose.onNodeWithContentDescription("Limpiar búsqueda").assertDoesNotExist()
         query = "celular"
         compose.onNodeWithContentDescription("Limpiar búsqueda").performClick()

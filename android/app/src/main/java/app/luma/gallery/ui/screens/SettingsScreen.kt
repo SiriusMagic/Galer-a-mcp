@@ -10,12 +10,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.luma.gallery.R
-import app.luma.gallery.ui.IndexStatus
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -26,10 +24,10 @@ import com.zirakusa.familia.ui.FamiliaSettingsRows
 import com.zirakusa.familia.ui.FamiliaMcp
 
 /**
- * Ajustes: Luma's content analysis, then the family's settings from Stone (module `familia`): Temas y personalización
+ * Ajustes: the family's settings from Stone (module `familia`): Temas y personalización
  * ([look]), Pantalla inmersiva, Idioma, Modo MCP (opens Arka), Opiniones y sugerencias and Sobre Galería.
  */
-@Composable fun SettingsScreen(status: IndexStatus, onIndexNow: () -> Unit, onStop: () -> Unit, onClear: () -> Unit, openArka: () -> Unit,
+@Composable fun SettingsScreen(openArka: () -> Unit,
     modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, header: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
     page?.let { shown ->
@@ -38,17 +36,6 @@ import com.zirakusa.familia.ui.FamiliaMcp
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
         header()
-        Group(stringResource(R.string.index_title)) {
-            Text(stringResource(R.string.index_hint), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
-            Text(pluralStringResource(R.plurals.index_progress, status.analyzed, status.analyzed, status.total), Modifier.padding(top = 8.dp),
-                color = MaterialTheme.colorScheme.primary)
-            if (status.running) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (status.running) OutlinedButton(onStop) { Text(stringResource(R.string.index_stop)) }
-                else Button(onIndexNow, enabled = status.analyzed < status.total) { Text(stringResource(R.string.index_now)) }
-                TextButton(onClear, enabled = status.analyzed > 0) { Text(stringResource(R.string.index_clear)) }
-            }
-        }
         val mcp = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, mcp, ipc = true) { page = FamiliaPage.HUB }) }
     }
