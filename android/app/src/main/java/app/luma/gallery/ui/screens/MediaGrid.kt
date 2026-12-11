@@ -1,7 +1,5 @@
 package app.luma.gallery.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
@@ -13,9 +11,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -74,16 +69,12 @@ import java.time.format.FormatStyle
 }
 
 @Composable private fun Tile(item: Media, favorite: Boolean, selecting: Boolean, picked: Boolean, zoom: Zoom, onTap: (Media) -> Unit) {
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.secondaryContainer).clickable { onTap(item) }) {
-        AsyncImage(item.uri, item.name, Modifier.fillMaxSize().padding(if (picked) 10.dp else 0.dp), contentScale = ContentScale.Crop)
+    // Marcada, la esquina superior derecha abraza el check (SelectableTile).
+    SelectableTile(selecting, picked, Modifier.fillMaxWidth().aspectRatio(1f).clickable { onTap(item) }) {
+        AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         if (item.isVideo && zoom == Zoom.DAY) Text(Library.duration(item.durationMs), Modifier.align(Alignment.BottomStart).padding(6.dp),
             color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         if (favorite && zoom == Zoom.DAY) Icon(Icons.Default.Favorite, null, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(15.dp), tint = LumaColors.Heart)
-        if (selecting) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape)
-            .background(if (picked) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = .25f))
-            .border(2.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            if (picked) Icon(Icons.Default.CheckCircle, null, Modifier.size(22.dp), tint = Color.White)
-        }
     }
 }
 

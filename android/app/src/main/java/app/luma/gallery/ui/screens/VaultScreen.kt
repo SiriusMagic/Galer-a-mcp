@@ -1,16 +1,12 @@
 package app.luma.gallery.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -41,13 +36,9 @@ import coil.compose.AsyncImage
         }
         items(items, key = { it.id }) { item ->
             val on = item.id in picked
-            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.secondaryContainer).clickable { onPick(item) }) {
-                AsyncImage(item.file, item.name, Modifier.fillMaxSize().padding(if (on) 10.dp else 0.dp), contentScale = ContentScale.Crop)
+            SelectableTile(picked.isNotEmpty(), on, Modifier.fillMaxWidth().aspectRatio(1f).clickable { onPick(item) }) {
+                AsyncImage(item.file, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 if (item.isVideo) Icon(Icons.Default.PlayCircle, null, Modifier.align(Alignment.Center), tint = Color.White)
-                if (picked.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape)
-                    .background(if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = .25f)).border(2.dp, Color.White, CircleShape)) {
-                    if (on) Icon(Icons.Default.CheckCircle, null, tint = Color.White)
-                }
             }
         }
     }

@@ -1,3 +1,10 @@
+# Luma 0.13.1: la selección abraza el check
+
+- **Seleccionar se ve más claro:** al marcar una foto o un video, su esquina superior derecha se curva alrededor del
+  check, con un borde del color de acento que sigue esa curva y esquinas redondeadas (con una animación corta). Las
+  que no están marcadas muestran el círculo vacío en el mismo sitio. Igual en la Bóveda.
+- Sin herramienta MCP ni intención en Arka: es solo dibujo, no cambia qué se puede hacer.
+
 # Luma 0.13.0: sin ML Kit, APK casi cinco veces más pequeño
 
 - **Adiós a ML Kit:** Luma ya no analiza las fotos en el teléfono ni lee el texto que tienen. Se quitan las librerías
