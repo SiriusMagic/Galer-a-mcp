@@ -1,3 +1,8 @@
+# Luma 0.13.2
+
+- **Favorito con estallido:** en el visor, el corazón rebota al marcar una foto o un video y suelta corazoncitos.
+- Sin herramienta MCP nueva: es solo dibujo (`gallery_favorite` ya marca favoritos).
+
 # Luma 0.13.1: la selección abraza el check
 
 - **Seleccionar se ve más claro:** al marcar una foto o un video, su esquina superior derecha se curva alrededor del

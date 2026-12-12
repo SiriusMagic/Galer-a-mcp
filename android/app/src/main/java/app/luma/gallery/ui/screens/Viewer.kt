@@ -1,6 +1,7 @@
 package app.luma.gallery.ui.screens
 
 import androidx.compose.foundation.background
+import app.luma.gallery.ui.components.BurstHeartButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -74,10 +75,8 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 val fav = item.key in favorites
                 Bar(Icons.Default.Share, R.string.share) { actions.share(item) }
-                IconButton({ actions.favorite(item) }) {
-                    Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(R.string.favorite),
-                        Modifier.size(28.dp), tint = if (fav) LumaColors.Heart else Color.White)
-                }
+                BurstHeartButton(fav, { actions.favorite(item) }, stringResource(R.string.favorite),
+                    iconSize = 28.dp, activeColor = LumaColors.Heart, inactiveColor = Color.White)
                 Bar(Icons.Default.Edit, R.string.edit) { actions.edit(item) }
                 actions.delete?.let { delete -> Bar(Icons.Default.Delete, R.string.delete) { delete(item) } }
                 Box {

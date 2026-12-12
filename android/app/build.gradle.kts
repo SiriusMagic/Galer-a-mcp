@@ -12,8 +12,8 @@ android {
         applicationId = "app.luma.gallery"
         minSdk = 29 // RELATIVE_PATH (albums by folder) and scoped storage
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.13.1"
+        versionCode = 19
+        versionName = "0.13.2"
         // Native code only for 64-bit ARM phones (all recent ones); Luma has no native libraries of its own now.
         ndk { abiFilters += "arm64-v8a" }
     }
