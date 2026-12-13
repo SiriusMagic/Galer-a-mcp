@@ -11,7 +11,7 @@ Carpeta = package (`android/app/src/main/java/app/luma/gallery/`):
 | `mcp/` | Herramientas para Arka por IPC firmado (`HubLinkProvider` sobre `familia` › hub, `FAMILIA.md` §3; `McpMode` las responde): `Tokens` (solo en memoria), `GalleryTools` (las herramientas `gallery_*`), `McpHandler` (JSON-RPC, tokens, límites), `McpMode` (estado e interruptores) y `HubLinkProvider` (enlace para Gateway Hub con firma). |
 | `ui/` | `GalleryState` (único dueño del estado: página, álbum, búsqueda, visor) y `LumaApp` (barra superior, barra inferior, navegación hacia atrás). |
 | `ui/` (cont.) | `Chrome` (título grande, píldora de acciones, barra flotante y barra de selección) y `Actions` (lo que necesita Android). |
-| `ui/screens/` | `MediaGrid` (por días), `AlbumsScreen`, `AlbumPicker`, `MemoriesScreen`, `VaultScreen`, `SearchScreen`, `SettingsScreen`, `Viewer`, `DetailsDialog` y `PermissionScreen`. Solo pintan y avisan. |
+| `ui/screens/` | `MediaGrid` (por días), `AlbumsScreen`, `AlbumPicker`, `MemoriesScreen`, `VaultScreen`, `SearchScreen`, `SettingsScreen`, `Viewer` (zoom y giro con `ZoomableBox`, reglas en `data/ViewerZoom`; botones con `liquidGlass`), `DetailsDialog` y `PermissionScreen`. Solo pintan y avisan. |
 | `ui/theme/` | Colores del concepto, claro y oscuro. |
 | `VaultLock.kt` | Pide el bloqueo del teléfono (BiometricPrompt) antes de abrir la Bóveda. |
 | `MainActivity.kt` | Permisos, carga, compartir, editar, reproducir y borrar (con la confirmación del sistema). |

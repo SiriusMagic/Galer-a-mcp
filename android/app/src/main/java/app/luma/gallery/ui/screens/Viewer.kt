@@ -2,6 +2,8 @@ package app.luma.gallery.ui.screens
 
 import androidx.compose.foundation.background
 import app.luma.gallery.ui.components.BurstHeartButton
+import app.luma.gallery.ui.components.ZoomableBox
+import app.luma.gallery.ui.components.liquidGlass
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -53,25 +55,26 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (item.isVideo && playing == item.key && pager.currentPage == page) VideoPlayer(item.uri, Modifier.fillMaxSize().padding(bottom = 90.dp))
                     else {
-                        AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        ZoomableBox(item.width, item.height, Modifier.fillMaxSize()) {
+                            AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        }
                         if (item.isVideo) Icon(Icons.Default.PlayCircle, stringResource(R.string.play),
                             Modifier.size(72.dp).clip(CircleShape).clickable { playing = item.key }, tint = Color.White)
                     }
                 }
             }
             val item = items.getOrNull(pager.currentPage) ?: start
-            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .45f)).statusBarsPadding().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClose, Modifier.clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
+            Row(Modifier.statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClose, Modifier.size(48.dp).liquidGlass(CircleShape)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
                 }
-                Column(Modifier.padding(start = 16.dp)) {
-                    Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.takenAt)), color = Color.White, fontSize = 20.sp)
-                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.takenAt)), color = Color.White.copy(alpha = .7f), fontSize = 14.sp)
+                Column(Modifier.padding(start = 12.dp).liquidGlass(RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.takenAt)), color = Color.White, fontSize = 18.sp)
+                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.takenAt)), color = Color.White.copy(alpha = .75f), fontSize = 13.sp)
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp)).background(Color(0xFF1E1E1E).copy(alpha = .9f)).padding(vertical = 6.dp),
+                .liquidGlass(RoundedCornerShape(32.dp)).padding(vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly) {
                 val fav = item.key in favorites
                 Bar(Icons.Default.Share, R.string.share) { actions.share(item) }

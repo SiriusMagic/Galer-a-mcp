@@ -1,3 +1,12 @@
+# Luma 0.13.3
+
+- **Zoom y giro en el visor:** al abrir una foto se puede acercar con dos dedos (hasta 6×), arrastrar cuando hay zoom,
+  girar con dos dedos (al soltar se acomoda a 90°, sin cambiar el archivo) y tocar dos veces para acercar o volver.
+  Con un dedo y sin zoom sigue pasando de foto deslizando. Es solo para mirar: nada se guarda (para eso está Editar).
+- **Botones de vidrio líquido:** atrás, fecha y la barra de compartir · corazón · editar · borrar · más pasan a un
+  vidrio translúcido con brillo y borde de luz.
+- Sin herramienta MCP ni intención en Arka: es solo cómo se ve y se toca el visor.
+
 # Luma 0.13.2
 
 - **Favorito con estallido:** en el visor, el corazón rebota al marcar una foto o un video y suelta corazoncitos.
