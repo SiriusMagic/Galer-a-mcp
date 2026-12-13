@@ -1,5 +1,8 @@
 package app.luma.gallery.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import app.luma.gallery.ui.components.BurstHeartButton
 import app.luma.gallery.ui.components.ZoomableBox
@@ -15,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +33,8 @@ import app.luma.gallery.R
 import app.luma.gallery.data.Media
 import app.luma.gallery.ui.theme.LumaColors
 import coil.compose.AsyncImage
+import com.zirakusa.familia.Familia
+import com.zirakusa.familia.ImmersiveEffect
 import java.text.DateFormat
 import java.util.Date
 
@@ -38,60 +44,72 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
     val copy: (Media) -> Unit = {}, val openWith: (Media) -> Unit = {}, val toAlbum: (Media) -> Unit = {},
     val hide: (Media) -> Unit = {}, val pdf: (Media) -> Unit = {})
 
-/** Full screen, black, swipe between items; date on top; share · heart · edit · delete · more at the bottom. */
+/**
+ * Full screen, black, swipe between items; date on top; share · heart · edit · delete · more at the bottom.
+ * One tap on the photo clears the view (buttons, bars, menu and the phone's status and navigation bars); another
+ * tap brings them back.
+ */
 @Composable fun Viewer(items: List<Media>, start: Media, favorites: Set<String>, actions: ViewerActions,
     onShowing: (Media) -> Unit, onClose: () -> Unit) {
     val first = items.indexOfFirst { it.key == start.key }.coerceAtLeast(0)
     val pager = rememberPagerState(first) { items.size }
     var menu by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
+    /** Clean view: only the photo, nothing on top. */
+    var clean by rememberSaveable { mutableStateOf(false) }
+    val toggle = { clean = !clean; menu = false }
     /** The video playing inside Luma (only the page on screen plays). */
     var playing by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(pager, items) { snapshotFlow { pager.currentPage }.collect { items.getOrNull(it)?.let(onShowing) } }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        ImmersiveEffect(clean || Familia.immersive)
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(pager, Modifier.fillMaxSize(), key = { items[it].key }) { page ->
                 val item = items[page]
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (item.isVideo && playing == item.key && pager.currentPage == page) VideoPlayer(item.uri, Modifier.fillMaxSize().padding(bottom = 90.dp))
                     else {
-                        ZoomableBox(item.width, item.height, Modifier.fillMaxSize()) {
+                        ZoomableBox(item.width, item.height, Modifier.fillMaxSize(), onTap = toggle) {
                             AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                         }
-                        if (item.isVideo) Icon(Icons.Default.PlayCircle, stringResource(R.string.play),
+                        if (item.isVideo && !clean) Icon(Icons.Default.PlayCircle, stringResource(R.string.play),
                             Modifier.size(72.dp).clip(CircleShape).clickable { playing = item.key }, tint = Color.White)
                     }
                 }
             }
             val item = items.getOrNull(pager.currentPage) ?: start
-            Row(Modifier.statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClose, Modifier.size(48.dp).liquidGlass(CircleShape)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
-                }
-                Column(Modifier.padding(start = 12.dp).liquidGlass(RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.takenAt)), color = Color.White, fontSize = 18.sp)
-                    Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.takenAt)), color = Color.White.copy(alpha = .75f), fontSize = 13.sp)
+            AnimatedVisibility(!clean, enter = fadeIn(), exit = fadeOut()) {
+                Row(Modifier.statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClose, Modifier.size(48.dp).liquidGlass(CircleShape)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), tint = Color.White)
+                    }
+                    Column(Modifier.padding(start = 12.dp).liquidGlass(RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(item.takenAt)), color = Color.White, fontSize = 18.sp)
+                        Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(item.takenAt)), color = Color.White.copy(alpha = .75f), fontSize = 13.sp)
+                    }
                 }
             }
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()
-                .liquidGlass(RoundedCornerShape(32.dp)).padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                val fav = item.key in favorites
-                Bar(Icons.Default.Share, R.string.share) { actions.share(item) }
-                BurstHeartButton(fav, { actions.favorite(item) }, stringResource(R.string.favorite),
-                    iconSize = 28.dp, activeColor = LumaColors.Heart, inactiveColor = Color.White)
-                Bar(Icons.Default.Edit, R.string.edit) { actions.edit(item) }
-                actions.delete?.let { delete -> Bar(Icons.Default.Delete, R.string.delete) { delete(item) } }
-                Box {
-                    Bar(Icons.Default.MoreVert, R.string.more) { menu = true }
-                    DropdownMenu(menu, { menu = false }) {
-                        Item(R.string.to_album) { menu = false; actions.toAlbum(item) }
-                        Item(R.string.hide) { menu = false; actions.hide(item) }
-                        if (!item.isVideo) Item(R.string.export_pdf) { menu = false; actions.pdf(item) }
-                        Item(R.string.details) { menu = false; details = true }
-                        if (!item.isVideo) Item(R.string.wallpaper) { menu = false; actions.wallpaper(item) }
-                        Item(R.string.copy_clipboard) { menu = false; actions.copy(item) }
-                        Item(R.string.open_with) { menu = false; actions.openWith(item) }
+            AnimatedVisibility(!clean, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+                Row(Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth()
+                    .liquidGlass(RoundedCornerShape(32.dp)).padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly) {
+                    val fav = item.key in favorites
+                    Bar(Icons.Default.Share, R.string.share) { actions.share(item) }
+                    BurstHeartButton(fav, { actions.favorite(item) }, stringResource(R.string.favorite),
+                        iconSize = 28.dp, activeColor = LumaColors.Heart, inactiveColor = Color.White)
+                    Bar(Icons.Default.Edit, R.string.edit) { actions.edit(item) }
+                    actions.delete?.let { delete -> Bar(Icons.Default.Delete, R.string.delete) { delete(item) } }
+                    Box {
+                        Bar(Icons.Default.MoreVert, R.string.more) { menu = true }
+                        DropdownMenu(menu, { menu = false }) {
+                            Item(R.string.to_album) { menu = false; actions.toAlbum(item) }
+                            Item(R.string.hide) { menu = false; actions.hide(item) }
+                            if (!item.isVideo) Item(R.string.export_pdf) { menu = false; actions.pdf(item) }
+                            Item(R.string.details) { menu = false; details = true }
+                            if (!item.isVideo) Item(R.string.wallpaper) { menu = false; actions.wallpaper(item) }
+                            Item(R.string.copy_clipboard) { menu = false; actions.copy(item) }
+                            Item(R.string.open_with) { menu = false; actions.openWith(item) }
+                        }
                     }
                 }
             }

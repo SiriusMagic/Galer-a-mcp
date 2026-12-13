@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -36,14 +37,17 @@ import kotlin.math.sin
  * Zoom con pellizco, arrastre con zoom, giro con dos dedos (al soltar se acomoda a 90°) y doble toque.
  * Con un dedo y sin zoom no consume nada: así el visor sigue pasando de foto con el deslizar. Solo mira; no edita.
  * [imgW]/[imgH] son el tamaño real de la foto (0 si no se sabe) para que girada 90° siga cabiendo.
+ * [onTap] avisa de un toque simple (el visor lo usa para mostrar u ocultar sus botones).
  */
-@Composable fun ZoomableBox(imgW: Int, imgH: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+@Composable fun ZoomableBox(imgW: Int, imgH: Int, modifier: Modifier = Modifier, onTap: () -> Unit = {},
+    content: @Composable () -> Unit) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var rotation by remember { mutableFloatStateOf(0f) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
     var box by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
+    val tapped by rememberUpdatedState(onTap)
     val jobs = remember { arrayOfNulls<Job>(1) }
 
     val (dw, dh) = ViewerZoom.fitSize(imgW.toFloat(), imgH.toFloat(), box.width.toFloat(), box.height.toFloat())
@@ -66,7 +70,7 @@ import kotlin.math.sin
 
     Box(modifier.onSizeChanged { box = it }
         .pointerInput(box) {
-            detectTapGestures(onDoubleTap = { tap ->
+            detectTapGestures(onTap = { tapped() }, onDoubleTap = { tap ->
                 val z = ViewerZoom.doubleTap(zoom)
                 if (z == 1f) animateTo(1f, ViewerZoom.snapRotation(rotation), 0f, 0f)
                 else {

@@ -1,3 +1,12 @@
+# Luma 0.13.4
+
+- **Vista limpia en el visor:** un toque en la foto oculta todo lo que hay encima (atrás y fecha, la barra de
+  compartir · corazón · editar · borrar · más, su menú abierto, el botón de reproducir y las barras del teléfono) para
+  ver solo la imagen. Otro toque lo trae de vuelta. El doble toque sigue acercando y alejando.
+- **Compilación en GitHub:** cada cambio a `main` y cada PR pasa por pruebas, lint y `assembleRelease` en GitHub
+  Actions antes de fusionarse.
+- Sin herramienta MCP ni intención en Arka: es solo cómo se ve y se toca el visor.
+
 # Luma 0.13.3
 
 - **Zoom y giro en el visor:** al abrir una foto se puede acercar con dos dedos (hasta 6×), arrastrar cuando hay zoom,
