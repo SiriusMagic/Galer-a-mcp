@@ -44,6 +44,9 @@ class OrganizeTest {
         assertEquals("Viaje a Quito", Library.safeName("  Viaje/a\\Quito  "))
         assertEquals("Luma", Library.safeName("../"))
         assertEquals(60, Library.safeName("x".repeat(100)).length)
+        // Said under «Nuevo álbum» before anything is moved: names Android would change.
+        assertFalse(Library.badAlbumName("")); assertFalse(Library.badAlbumName("Playa 2026")); assertFalse(Library.badAlbumName("Fotos. Mamá"))
+        assertTrue(Library.badAlbumName("Viaje/Quito")); assertTrue(Library.badAlbumName("¿Qué?")); assertTrue(Library.badAlbumName(" .. "))
     }
 
     @Test fun hiddenFilesStayPrivateAndCanBeErased() = runBlocking {

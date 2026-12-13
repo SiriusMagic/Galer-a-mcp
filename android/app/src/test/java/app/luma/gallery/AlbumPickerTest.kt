@@ -35,4 +35,12 @@ class AlbumPickerTest {
         compose.onNodeWithText("Mover").performClick()
         assertEquals("Playa 2026", moved)
     }
+
+    /** A name Android would change: the error under the box and Mover / Copiar wait until it is fixed. */
+    @Test fun aBadNameIsSaidUnderTheBox() {
+        compose.setContent { LumaTheme { AlbumPicker(emptyList(), false, {}, {}, {}) } }
+        compose.onNode(hasSetTextAction()).performTextInput("Viaje/Quito")
+        compose.onNodeWithText("El nombre no puede llevar", substring = true).assertExists()
+        compose.onNodeWithText("Mover").assertIsNotEnabled(); compose.onNodeWithText("Copiar").assertIsNotEnabled()
+    }
 }

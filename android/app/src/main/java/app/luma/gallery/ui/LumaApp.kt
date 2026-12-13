@@ -17,6 +17,8 @@ import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.data.AlbumKind
 import app.luma.gallery.data.Media
+import com.zirakusa.familia.ui.FamiliaErrorState
+import com.zirakusa.familia.ui.FamiliaSkeletonGrid
 
 /** Fotos · Álbumes · Memorias · Buscar, Eliminado recientemente, Bóveda, Ajustes, and the viewer on top. */
 @Composable fun LumaApp(state: GalleryState, hasPermission: Boolean, onGrant: () -> Unit, actions: GalleryActions,
@@ -31,7 +33,8 @@ import app.luma.gallery.data.Media
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when {
             !hasPermission -> PermissionScreen(onGrant)
-            !state.loaded -> EmptyState(stringResource(R.string.loading))
+            // Reading MediaStore the first time: the shape of the grid that is coming, not a lone «Cargando…».
+            !state.loaded -> FamiliaSkeletonGrid(Modifier.statusBarsPadding().padding(top = 72.dp), columns = 4, rows = 7, gap = 2.dp)
             state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
@@ -70,13 +73,22 @@ import app.luma.gallery.data.Media
     state.editing?.let { item -> Editor(item, actions) { state.editing = null } }
 }
 
-/** «Editar» over everything (the viewer stays below); a saved copy closes it. */
+/**
+ * «Editar» over everything (the viewer stays below); a saved copy closes it. When the photo can't be opened it says so,
+ * with «Volver» and «Reintentar», instead of closing without a word.
+ */
 @Composable private fun Editor(item: Media, actions: GalleryActions, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val editor = remember(item.key) { app.luma.gallery.ui.edit.EditorState(scope) }
-    LaunchedEffect(item.key) { actions.loadEdit(item)?.let(editor::start) ?: onClose() }
+    var failed by remember(item.key) { mutableStateOf(false) }
+    var attempt by remember(item.key) { mutableIntStateOf(0) }
+    LaunchedEffect(item.key, attempt) { failed = false; actions.loadEdit(item)?.let(editor::start) ?: run { failed = true } }
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        app.luma.gallery.ui.edit.EditorScreen(editor, onClose) { actions.saveEdit(item, it) }
+        if (failed) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
+            BackHandler(onBack = onClose)
+            FamiliaErrorState(onClose, title = stringResource(R.string.edit_load_failed),
+                message = stringResource(R.string.edit_load_failed_text), onRetry = { attempt++ })
+        } else app.luma.gallery.ui.edit.EditorScreen(editor, onClose) { actions.saveEdit(item, it) }
     }
 }
 
@@ -120,9 +132,10 @@ import app.luma.gallery.data.Media
             ?: stringResource(R.string.photos)
     }
     val empty = when (state.page) {
-        Page.SEARCH -> if (state.query.isBlank()) "" else stringResource(R.string.search_none)
-        Page.TRASH -> stringResource(R.string.trash_empty)
-        else -> stringResource(R.string.no_photos)
+        Page.SEARCH -> if (state.query.isBlank()) null else GridEmpty(Icons.Default.SearchOff, stringResource(R.string.search_empty_title),
+            stringResource(R.string.search_none), stringResource(R.string.clear_search), onAction = { state.query = "" })
+        Page.TRASH -> GridEmpty(Icons.Default.DeleteOutline, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty))
+        else -> GridEmpty(Icons.Default.PhotoLibrary, stringResource(R.string.photos_empty_title), stringResource(R.string.no_photos))
     }
     val back = state.album != null || state.page == Page.TRASH || state.memory != null || state.target != null
     MediaGrid(state.visible, state.favorites, state.selected, empty,

@@ -21,7 +21,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import app.luma.gallery.R
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import app.luma.gallery.data.Memory
 import coil.compose.AsyncImage
 import java.time.Month
@@ -32,7 +35,8 @@ import java.time.format.TextStyle
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 120.dp)) {
         item { header() }
         if (memories.isEmpty()) item {
-            Text(stringResource(R.string.memories_empty), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+            FamiliaEmptyState(Icons.Outlined.AutoAwesome, stringResource(R.string.memories_empty_title), stringResource(R.string.memories_empty),
+                Modifier.padding(top = 24.dp))
         }
         items(memories, key = { it.id }) { memory ->
             Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(24.dp))
