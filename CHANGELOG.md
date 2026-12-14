@@ -1,4 +1,4 @@
-## Sin publicar
+# Luma 0.13.5: estados y errores
 
 - **Mientras lee tus fotos** se ve la silueta de la cuadrícula en vez de «Cargando tus fotos…».
 - **Pantallas vacías que dicen qué hacer:** Fotos o un álbum sin fotos, una búsqueda sin coincidencias (con «Limpiar búsqueda»), la papelera, Memorias y la Bóveda vacías, con el diseño común de la familia.
