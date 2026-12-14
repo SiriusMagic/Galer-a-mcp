@@ -4,7 +4,6 @@
     <string name="search">Search</string>
     <string name="favorites">Favorites</string>
     <string name="back">Back</string>
-    <string name="loading">Loading your photos…</string>
     <string name="no_photos">Your photos will appear here</string>
     <string name="search_hint">Search by name or album…</string>
     <string name="search_none">Nothing matches your search</string>
@@ -158,4 +157,12 @@
     <string name="brush_rect">Rectangle</string>
     <string name="mcp_no_arka">Install Arka to turn MCP mode on.</string>
     <string name="mcp_status_off">Off</string>
+    <!-- States and errors: empty screens, an error with a way out and errors under the field. -->
+    <string name="photos_empty_title">No photos yet</string>
+    <string name="search_empty_title">No matches</string>
+    <string name="trash_empty_title">Trash is empty</string>
+    <string name="memories_empty_title">No memories yet</string>
+    <string name="vault_empty_title">The Vault is empty</string>
+    <string name="edit_load_failed_text">It may no longer be on the phone, or the file may be damaged. Try again or go back to the gallery.</string>
+    <string name="album_name_bad">The name cannot have / \\ : * ? \" &lt; &gt; | or be only dots.</string>
 </resources>

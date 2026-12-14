@@ -159,6 +159,21 @@ class ScreenshotsTest {
         compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/luma-edit-filters.png")
     }
 
+    /** Reading the phone (the grid's silhouette), no photos yet, and a photo that can't be opened in «Editar» («Volver», «Reintentar»). */
+    @Test fun loadingEmptyAndEditFailure() {
+        val state = GalleryState()
+        compose.setContent { LumaTheme(dark = false) { LumaApp(state, true, {}, none) } }
+        compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/luma-loading.png")
+        state.show(emptyList())
+        compose.onNodeWithText("Aún no hay fotos").assertExists()
+        compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/luma-empty.png")
+        state.editing = items[0]                                    // the default loadEdit gives nothing back, as a broken file
+        compose.onNodeWithText("No se pudo abrir la foto para editarla").assertExists()
+        compose.onNodeWithText("Reintentar").assertExists()
+        compose.onNodeWithText("Volver").performClick()
+        assertEquals(null, state.editing)
+    }
+
     @Test fun askForAccessFirst() {
         compose.setContent { LumaTheme(dark = true) { LumaApp(GalleryState(), false, {}, none) } }
         compose.onNodeWithText("Dar acceso a mis fotos").assertExists()

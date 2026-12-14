@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.data.Hidden
 import coil.compose.AsyncImage
+import com.zirakusa.familia.ui.FamiliaEmptyState
 
 /** Bóveda: what you hid, only after the phone's lock. Tap to pick; then Restaurar or Borrar para siempre. */
 @Composable fun VaultScreen(items: List<Hidden>, picked: Set<String>, onPick: (Hidden) -> Unit, modifier: Modifier = Modifier,
@@ -30,7 +32,9 @@ import coil.compose.AsyncImage
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 header()
-                Text(stringResource(if (items.isEmpty()) R.string.vault_empty else R.string.vault_hint), Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+                if (items.isEmpty()) FamiliaEmptyState(Icons.Default.Lock, stringResource(R.string.vault_empty_title), stringResource(R.string.vault_empty),
+                    Modifier.padding(top = 24.dp))
+                else Text(stringResource(R.string.vault_hint), Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
             }
         }

@@ -5,7 +5,6 @@
     <string name="search">Buscar</string>
     <string name="favorites">Favoritas</string>
     <string name="back">Volver</string>
-    <string name="loading">Cargando tus fotos…</string>
     <string name="no_photos">Aquí aparecerán tus fotos</string>
     <string name="search_hint">Busca por nombre o álbum…</string>
     <string name="search_none">Nada coincide con tu búsqueda</string>
@@ -165,4 +164,12 @@
     <string name="brush_rect">Rectángulo</string>
     <string name="mcp_no_arka">Instala Arka para activar el Modo MCP.</string>
     <string name="mcp_status_off">Apagado</string>
+    <!-- Estados y errores: pantallas vacías, error con salida y error junto al campo. -->
+    <string name="photos_empty_title">Aún no hay fotos</string>
+    <string name="search_empty_title">Sin coincidencias</string>
+    <string name="trash_empty_title">Papelera vacía</string>
+    <string name="memories_empty_title">Aún no hay memorias</string>
+    <string name="vault_empty_title">La Bóveda está vacía</string>
+    <string name="edit_load_failed_text">Puede que ya no esté en el teléfono o que el archivo esté dañado. Vuelve a intentarlo o regresa a la galería.</string>
+    <string name="album_name_bad">El nombre no puede llevar / \\ : * ? \" &lt; &gt; | ni ser solo puntos.</string>
 </resources>

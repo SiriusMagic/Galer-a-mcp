@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,15 +30,19 @@ import app.luma.gallery.data.Media
 import app.luma.gallery.data.Zoom
 import app.luma.gallery.ui.theme.LumaColors
 import coil.compose.AsyncImage
+import com.zirakusa.familia.ui.FamiliaEmptyState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+
+/** What an empty grid says (the family's empty state): what goes here and, when there is one, what to do. */
+class GridEmpty(val icon: ImageVector, val title: String, val message: String, val actionLabel: String? = null, val onAction: (() -> Unit)? = null)
 
 /**
  * Edge-to-edge grid like the phone's gallery: optional day / month / year headers ([zoom], changed by pinching when
  * [onZoom] is set), video length, heart, and checks while selecting. Long-press and slide to pick several.
  */
-@Composable fun MediaGrid(items: List<Media>, favorites: Set<String>, selected: Set<String>, empty: String, byDay: Boolean,
+@Composable fun MediaGrid(items: List<Media>, favorites: Set<String>, selected: Set<String>, empty: GridEmpty?, byDay: Boolean,
     onTap: (Media) -> Unit, onSelection: (Set<String>) -> Unit, modifier: Modifier = Modifier, zoom: Zoom = Zoom.DAY,
     onZoom: ((Zoom) -> Unit)? = null, header: LazyGridScope.() -> Unit = {}) {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
@@ -54,9 +59,8 @@ import java.time.format.FormatStyle
         horizontalArrangement = Arrangement.spacedBy(if (level == Zoom.DAY) 2.dp else 1.dp),
         verticalArrangement = Arrangement.spacedBy(if (level == Zoom.DAY) 2.dp else 1.dp)) {
         header()
-        if (items.isEmpty() && empty.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(empty, Modifier.fillMaxWidth().padding(40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
+        if (items.isEmpty() && empty != null) item(span = { GridItemSpan(maxLineSpan) }) {
+            FamiliaEmptyState(empty.icon, empty.title, empty.message, Modifier.padding(top = 24.dp), empty.actionLabel, empty.onAction)
         }
         sections.forEach { (day, list) ->
             if (day != null) item(key = "day-$day", span = { GridItemSpan(maxLineSpan) }) {

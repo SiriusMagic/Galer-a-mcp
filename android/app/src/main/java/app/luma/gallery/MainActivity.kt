@@ -100,8 +100,8 @@ class MainActivity : FragmentActivity() {
                     deleteForever = { if (Build.VERSION.SDK_INT >= 30) ask(MediaStore.createDeleteRequest(contentResolver, uris(it))) },
                     edit = { open(Intent.ACTION_EDIT, it) },
                     loadEdit = { item ->
+                        // A failure shows in the editor itself, with «Volver» and «Reintentar» (LumaApp › Editor).
                         withContext(Dispatchers.IO) { runCatching { app.luma.gallery.edit.Render.load(contentResolver, item.uri) }.getOrNull() }
-                            .also { if (it == null) say(getString(R.string.edit_load_failed)) }
                     },
                     saveEdit = { item, picture ->
                         val folder = writer.saveEdited(item, picture)
