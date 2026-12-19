@@ -117,7 +117,8 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             Triple(Icons.Default.DriveFileMove, R.string.move) { actions.move(picked, target); state.finishNewAlbum() },
             Triple(Icons.Default.ContentCopy, R.string.copy) { actions.copy(picked, target); state.finishNewAlbum() },
             Triple(Icons.Default.Close, R.string.cancel) { state.finishNewAlbum() }))
-        picked.isEmpty() -> FloatingNav(state.page) { state.go(it) }
+        // An open burst has its own buttons at the bottom (Conservar…): no floating bar over them.
+        picked.isEmpty() -> if (state.burst == null) FloatingNav(state.page) { state.go(it) }
         state.page == Page.TRASH -> SelectionBar(picked.size, listOf(
             Triple(Icons.AutoMirrored.Filled.Undo, R.string.restore) { actions.restore(picked); state.clearSelection() },
             Triple(Icons.Default.DeleteForever, R.string.delete_forever) { actions.deleteForever(picked); state.clearSelection() },
