@@ -125,4 +125,9 @@ private fun filterName(f: Filter) = when (f) {
     Filter.NONE -> R.string.filter_none; Filter.VIVID -> R.string.filter_vivid; Filter.MONO -> R.string.filter_mono
     Filter.SEPIA -> R.string.filter_sepia; Filter.COOL -> R.string.filter_cool; Filter.WARM -> R.string.filter_warm
     Filter.VINTAGE -> R.string.filter_vintage; Filter.NOIR -> R.string.filter_noir
+    Filter.BREEZE -> R.string.filter_breeze; Filter.AMBER -> R.string.filter_amber; Filter.FOREST -> R.string.filter_forest
+    Filter.GRAPHITE -> R.string.filter_graphite; Filter.LAVENDER -> R.string.filter_lavender; Filter.CORAL -> R.string.filter_coral
+    Filter.MINT -> R.string.filter_mint; Filter.DUSK -> R.string.filter_dusk; Filter.SNOW -> R.string.filter_snow
+    Filter.COPPER -> R.string.filter_copper; Filter.MIDNIGHT -> R.string.filter_midnight; Filter.DESERT -> R.string.filter_desert
+    Filter.POLAR -> R.string.filter_polar; Filter.PETAL -> R.string.filter_petal; Filter.BACKLIGHT -> R.string.filter_backlight
 }

@@ -13,8 +13,9 @@ data class Adjust(val brightness: Float = 0f, val contrast: Float = 0f, val satu
 /** The sliders of «Ajustes», in order. */
 enum class AdjustKind { BRIGHTNESS, CONTRAST, SATURATION, WARMTH }
 
-/** «Filtros». */
-enum class Filter { NONE, VIVID, MONO, SEPIA, COOL, WARM, VINTAGE, NOIR }
+/** «Filtros»: Luma's own, each a colour matrix made from the primitives below (names and values are Luma's). */
+enum class Filter { NONE, VIVID, MONO, SEPIA, COOL, WARM, VINTAGE, NOIR,
+    BREEZE, AMBER, FOREST, GRAPHITE, LAVENDER, CORAL, MINT, DUSK, SNOW, COPPER, MIDNIGHT, DESERT, POLAR, PETAL, BACKLIGHT }
 
 object ColorMath {
     val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
@@ -44,7 +45,25 @@ object ColorMath {
         Filter.WARM -> warmth(26f)
         Filter.VINTAGE -> concat(concat(saturation(0.7f), contrast(0.86f)), concat(warmth(18f), brightness(10f)))
         Filter.NOIR -> concat(saturation(0f), contrast(1.45f))
+        Filter.BREEZE -> chain(warmth(-12f), contrast(0.9f), brightness(14f), saturation(0.9f))
+        Filter.AMBER -> chain(warmth(34f), tint(10f, 4f, -6f), contrast(1.05f))
+        Filter.FOREST -> chain(saturation(0.8f), tint(-8f, 14f, -4f), contrast(1.06f))
+        Filter.GRAPHITE -> chain(saturation(0f), fade(0.82f, 26f), tint(-4f, 0f, 6f))
+        Filter.LAVENDER -> chain(saturation(0.75f), tint(12f, -6f, 22f), brightness(6f))
+        Filter.CORAL -> chain(warmth(16f), tint(18f, -2f, 6f), saturation(1.1f))
+        Filter.MINT -> chain(saturation(0.85f), tint(-12f, 12f, 8f), brightness(8f))
+        Filter.DUSK -> chain(warmth(24f), tint(14f, -8f, 16f), contrast(1.1f), saturation(1.05f))
+        Filter.SNOW -> chain(saturation(0.55f), warmth(-10f), brightness(22f), contrast(0.92f))
+        Filter.COPPER -> chain(saturation(0.25f), tint(28f, 6f, -22f), contrast(1.15f))
+        Filter.MIDNIGHT -> chain(saturation(0.7f), tint(-10f, -4f, 18f), contrast(1.2f), brightness(-16f))
+        Filter.DESERT -> chain(warmth(22f), fade(0.88f, 18f), saturation(0.85f))
+        Filter.POLAR -> chain(saturation(0.6f), warmth(-34f), contrast(1.08f))
+        Filter.PETAL -> chain(fade(0.9f, 20f), tint(16f, 2f, 10f), saturation(0.95f))
+        Filter.BACKLIGHT -> chain(contrast(1.35f), saturation(0.8f), brightness(-6f))
     }
+
+    /** [steps] one after the other. */
+    private fun chain(vararg steps: FloatArray) = steps.reduce(::concat)
 
     /** Adjust first, then the filter on top. */
     fun combined(adjust: Adjust, filter: Filter): FloatArray = concat(adjust(adjust), filter(filter))
@@ -96,6 +115,12 @@ object ColorMath {
         val r = 0.2126f * (1 - s); val g = 0.7152f * (1 - s); val b = 0.0722f * (1 - s)
         return floatArrayOf(r + s, g, b, 0f, 0f, r, g + s, b, 0f, 0f, r, g, b + s, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
     }
+
+    /** Adds [r], [g], [b] to each channel (a colour cast). */
+    private fun tint(r: Float, g: Float, b: Float) = floatArrayOf(1f, 0f, 0f, 0f, r, 0f, 1f, 0f, 0f, g, 0f, 0f, 1f, 0f, b, 0f, 0f, 0f, 1f, 0f)
+
+    /** Faded film look: the range squeezed to [scale] and lifted by [lift] (blacks turn grey). */
+    private fun fade(scale: Float, lift: Float) = floatArrayOf(scale, 0f, 0f, 0f, lift, 0f, scale, 0f, 0f, lift, 0f, 0f, scale, 0f, lift, 0f, 0f, 0f, 1f, 0f)
 
     private fun warmth(amount: Float) = floatArrayOf(1f, 0f, 0f, 0f, amount, 0f, 1f, 0f, 0f, amount * 0.15f, 0f, 0f, 1f, 0f, -amount, 0f, 0f, 0f, 1f, 0f)
 }

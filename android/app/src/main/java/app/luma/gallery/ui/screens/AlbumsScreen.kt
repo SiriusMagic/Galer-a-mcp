@@ -87,5 +87,10 @@ import java.text.NumberFormat
     AlbumKind.VIDEOS -> stringResource(R.string.album_videos)
     AlbumKind.SCREENSHOTS -> stringResource(R.string.album_screenshots)
     AlbumKind.FAVORITES -> stringResource(R.string.favorites)
+    AlbumKind.RECORDINGS -> stringResource(R.string.album_recordings)
+    AlbumKind.DOWNLOADS -> stringResource(R.string.album_downloads)
+    AlbumKind.BLUETOOTH -> stringResource(R.string.album_bluetooth)
+    AlbumKind.COLLAGES -> stringResource(R.string.album_collages)
+    AlbumKind.SCANS -> stringResource(R.string.album_scans)
     AlbumKind.FOLDER -> album.name
 }

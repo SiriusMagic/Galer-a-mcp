@@ -127,6 +127,63 @@ object Render {
         }
     }
 
+    /** «Marca de agua»: [words] at [mark]'s place, with a soft shadow. */
+    fun watermark(canvas: Canvas, mark: Mark, words: String, w: Int, h: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = mark.color.toInt(); alpha = (mark.opacity.coerceIn(0.1f, 1f) * 255).toInt()
+            textSize = mark.size * minOf(w, h); setShadowLayer(textSize * 0.12f, 0f, textSize * 0.05f, 0x88000000.toInt())
+        }
+        val (x, y) = Watermarks.anchor(mark.place, w, h, paint.measureText(words), -paint.ascent(), paint.descent())
+        canvas.drawText(words, x, y, paint)
+    }
+
+    /** «Collage»: [photos] in [layout]'s cells (centre-cropped), [gap] (fraction of the shorter side) of [background]. */
+    fun collage(photos: List<Bitmap>, layout: CollageLayout, gap: Float = 0.012f, background: Int = -1): Bitmap {
+        val (w, h) = Collages.canvas(layout)
+        val out = createBitmap(w, h)
+        val canvas = Canvas(out)
+        canvas.drawColor(background)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        Collages.cells(layout, w, h, gap * minOf(w, h)).zip(photos).forEach { (cell, photo) ->
+            val src = Collages.centerCrop(photo.width, photo.height, cell[2] - cell[0], cell[3] - cell[1])
+            canvas.drawBitmap(photo, android.graphics.Rect(src[0], src[1], src[2], src[3]), RectF(cell[0], cell[1], cell[2], cell[3]), paint)
+        }
+        return out
+    }
+
+    /** «Escanear documento»: the page inside [corners] (normalized) straightened and cleaned as [mode] says. */
+    fun scan(src: Bitmap, corners: List<Pt>, mode: ScanMode): Bitmap? {
+        val px = corners.map { Pt(it.x * (src.width - 1), it.y * (src.height - 1)) }
+        val (pw, ph) = DocScan.pageSize(px)
+        val scale = minOf(1f, MAX_SIDE.toFloat() / maxOf(pw, ph))
+        val ow = (pw * scale).toInt().coerceAtLeast(8); val oh = (ph * scale).toInt().coerceAtLeast(8)
+        val page = DocScan.warp(pixels(src), src.width, src.height, px, ow, oh) ?: return null
+        return createBitmap(ow, oh).apply { setPixels(DocScan.clean(page, ow, oh, mode), 0, ow, 0, 0, ow, oh) }
+    }
+
+    /** The page's corners guessed from a small copy of [src] (or a frame just inside the edges). */
+    fun guessCorners(src: Bitmap): List<Pt> {
+        val k = 200f / maxOf(src.width, src.height)
+        val small = src.scale((src.width * k).toInt().coerceAtLeast(8), (src.height * k).toInt().coerceAtLeast(8))
+        return DocScan.corners(pixels(small), small.width, small.height) ?: DocScan.FULL
+    }
+
+    /** «Quitar objetos»: what [strokes] painted is rebuilt from its surroundings ([Fill]). */
+    fun fill(src: Bitmap, strokes: List<Stroke>): Bitmap {
+        val mask = createBitmap(src.width, src.height)
+        strokes(Canvas(mask), strokes.map { it.copy(brush = Brush.PEN, color = 0xFF000000) }, src.width, src.height)
+        val painted = pixels(mask)
+        val filled = Fill.fill(pixels(src), src.width, src.height, BooleanArray(painted.size) { (painted[it] ushr 24) > 40 })
+        return createBitmap(src.width, src.height).apply { setPixels(filled, 0, src.width, 0, 0, src.width, src.height) }
+    }
+
+    /** «HD ×2»: twice the pixels (smooth scaling) and a touch of sharpness; not AI, it does not invent detail. */
+    fun upscale(src: Bitmap, maxSide: Int = 4096): Bitmap {
+        val k = minOf(2f, maxSide.toFloat() / maxOf(src.width, src.height))
+        if (k <= 1f) return sharpen(src, 0.35f)
+        return sharpen(src.scale((src.width * k).toInt(), (src.height * k).toInt(), filter = true), 0.35f)
+    }
+
     /** The picture in squares of [cell] pixels, at [w]×[h]; the last one is kept, so the preview does not redo it each frame. */
     private fun blocky(picture: Bitmap, cell: Int, w: Int, h: Int): Bitmap {
         val key = "${System.identityHashCode(picture)}:${picture.generationId}:$cell:$w:$h"
@@ -141,5 +198,5 @@ object Render {
         pts.drop(1).forEach { (x, y) -> lineTo(x, y) }
     }
 
-    private fun pixels(src: Bitmap) = IntArray(src.width * src.height).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
+    fun pixels(src: Bitmap) = IntArray(src.width * src.height).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
 }

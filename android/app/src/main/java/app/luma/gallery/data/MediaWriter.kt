@@ -40,15 +40,20 @@ class MediaWriter(private val context: Context) {
     }
 
     /** One PDF with one photo per page (A4, fitted), saved in Documents/Luma; videos are skipped. Returns its Uri. */
-    suspend fun exportPdf(items: List<Media>, name: String): Uri? = withContext(Dispatchers.IO) {
-        val photos = items.filterNot { it.isVideo }.ifEmpty { return@withContext null }
+    suspend fun exportPdf(items: List<Media>, name: String): Uri? {
+        val photos = items.filterNot { it.isVideo }.ifEmpty { return null }
+        return pdf(photos.size, name) { resolver.loadThumbnail(photos[it].uri, Size(1600, 1600), null) }
+    }
+
+    /** One PDF of [count] pages, page i drawn from [page](i) (A4, fitted), in Documents/Luma. */
+    suspend fun pdf(count: Int, name: String, page: (Int) -> Bitmap): Uri? = withContext(Dispatchers.IO) {
         val pdf = PdfDocument()
         try {
-            photos.forEachIndexed { index, item ->
-                val bitmap = resolver.loadThumbnail(item.uri, Size(1600, 1600), null)
-                val page = pdf.startPage(PdfDocument.PageInfo.Builder(A4_W, A4_H, index + 1).create())
-                page.canvas.drawBitmap(bitmap, null, fit(bitmap, A4_W - 2 * MARGIN, A4_H - 2 * MARGIN), null)
-                pdf.finishPage(page); bitmap.recycle()
+            for (index in 0 until count) {
+                val bitmap = page(index)
+                val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(A4_W, A4_H, index + 1).create())
+                sheet.canvas.drawBitmap(bitmap, null, fit(bitmap, A4_W - 2 * MARGIN, A4_H - 2 * MARGIN), null)
+                pdf.finishPage(sheet)
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "${Library.safeName(name)}.pdf")
@@ -99,6 +104,49 @@ class MediaWriter(private val context: Context) {
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             folder.substringAfterLast('/')
         }.getOrElse { resolver.delete(target, null, null); null }
+    }
+
+    /**
+     * A new file made by Luma (collage, scan, GIF, cut video, extracted video) in [folder] (e.g. «Pictures/Collages»),
+     * written by [write]. Returns its Uri, or null (and nothing left behind) if it failed.
+     */
+    suspend fun create(name: String, mime: String, folder: String, write: (java.io.OutputStream) -> Unit): Uri? = withContext(Dispatchers.IO) {
+        val collection = when {
+            mime.startsWith("video") -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            mime.startsWith("image") -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            else -> MediaStore.Files.getContentUri("external")
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/"); put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val target = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return@withContext null
+        runCatching {
+            resolver.openOutputStream(target).use { write(requireNotNull(it)) }
+            resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            target
+        }.getOrElse { resolver.delete(target, null, null); null }
+    }
+
+    /** A picture made by Luma as a JPEG in Pictures/[album]. */
+    suspend fun saveJpeg(picture: Bitmap, name: String, album: String): Uri? =
+        create(Library.safeName(name) + ".jpg", "image/jpeg", Environment.DIRECTORY_PICTURES + "/" + album) {
+            check(picture.compress(Bitmap.CompressFormat.JPEG, 94, it))
+        }
+
+    /**
+     * «Reemplazar original»: [picture] written over [original] (Android already confirmed write access). Only JPEG
+     * originals are replaced, so the file's type never lies; false for any other.
+     */
+    suspend fun overwrite(original: Media, picture: Bitmap): Boolean = withContext(Dispatchers.IO) {
+        if (mime(original) != "image/jpeg") return@withContext false
+        runCatching {
+            resolver.openOutputStream(original.uri, "wt").use { check(picture.compress(Bitmap.CompressFormat.JPEG, 95, requireNotNull(it))) }
+            resolver.update(original.uri, ContentValues().apply {
+                put(MediaStore.MediaColumns.WIDTH, picture.width); put(MediaStore.MediaColumns.HEIGHT, picture.height)
+            }, null, null)
+            true
+        }.getOrDefault(false)
     }
 
     fun mime(item: Media): String = resolver.getType(item.uri) ?: if (item.isVideo) "video/mp4" else "image/jpeg"

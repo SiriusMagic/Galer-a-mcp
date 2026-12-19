@@ -34,7 +34,8 @@ class OrganizeTest {
         val november = (10L..16L).map { item(it, LocalDate.of(2026, 11, 1)) }
         val march = (20L..24L).map { item(it, LocalDate.of(2026, 3, 1)) }
         val built = Memories.build(lastYear + november + march, today, ZoneOffset.UTC)
-        assertEquals(listOf(Memory.Kind.ON_THIS_DAY, Memory.Kind.MONTH), built.map { it.kind })
+        // 1 November 2026 is a Sunday: those seven photos are also a weekend memory (1.0).
+        assertEquals(listOf(Memory.Kind.ON_THIS_DAY, Memory.Kind.MONTH, Memory.Kind.WEEKEND), built.map { it.kind })
         assertEquals(2025, built[0].year)
         assertEquals(2026 to 11, built[1].year to built[1].month)        // March has 5 items: not a month memory
         assertTrue(Memories.build(november.take(3), today, ZoneOffset.UTC).isEmpty())

@@ -3,9 +3,16 @@ package app.luma.gallery.mcp
 import android.content.Context
 import androidx.core.content.edit
 import app.luma.gallery.BuildConfig
+import app.luma.gallery.MediaAccess
+import app.luma.gallery.data.AlbumPrefs
+import app.luma.gallery.data.AlbumSettings
+import app.luma.gallery.data.ExifReader
 import app.luma.gallery.data.Favorites
+import app.luma.gallery.data.Maker
 import app.luma.gallery.data.Media
 import app.luma.gallery.data.MediaStoreSource
+import app.luma.gallery.data.MediaWriter
+import app.luma.gallery.data.PlaceIndex
 
 /**
  * This app's tools for Arka (Gateway Hub), answered on the phone over Android IPC only (FAMILIA.md §3): no server, port,
@@ -40,10 +47,29 @@ object McpMode {
         }
     }
 
+    /** Called when an AI changed album covers, order or «Otros», so the screen shows it. */
+    var onAlbumPrefs: (AlbumPrefs) -> Unit = {}
+
     /** The real gallery: read fresh for each call (cached for 30 s), favorites shared with the screen. */
-    private class AppData(context: Context) : GalleryData {
+    private class AppData(private val context: Context) : GalleryData {
         private val source = MediaStoreSource(context)
         private val favorites = Favorites(context)
+        private val albums = AlbumSettings(context)
+        private val maker = Maker(context, MediaWriter(context))
+        override suspend fun trash() = if (android.os.Build.VERSION.SDK_INT >= 30) source.load(trashed = true) else emptyList()
+        override fun albumPrefs() = albums.read()
+        override fun setAlbumPrefs(prefs: AlbumPrefs) { albums.write(prefs); onAlbumPrefs(prefs) }
+        override fun keptBursts() = albums.keptBursts
+        override suspend fun exif(item: Media) = ExifReader.read(context.contentResolver, item.uri, MediaAccess.location(context))
+        override fun places() = PlaceIndex(context).read()
+        override suspend fun make(what: Making): String? = when (what) {
+            is Making.Collage -> maker.collage(what.items, what.layout)?.let { "Collages" }
+            is Making.Gif -> maker.gif(what.item, what.startMs, what.endMs)?.let { "Pictures/GIF" }
+            is Making.Trim -> maker.trim(what.item, what.startMs, what.endMs)?.let { "Movies/Luma" }
+            is Making.Scan -> maker.scan(what.items, what.mode, what.pdf).takeIf { it.isNotEmpty() }?.let { if (what.pdf) "Documents/Luma" else "Escaneos (${it.size})" }
+            is Making.Edit -> maker.edit(what.item, what.ops)
+            is Making.MotionVideo -> maker.motionVideo(what.item)?.let { "Movies/Luma" }
+        }?.also { cache = null }
         private var cache: Pair<Long, List<Media>>? = null
         override suspend fun media(): List<Media> {
             cache?.takeIf { System.currentTimeMillis() - it.first < 30_000 }?.let { return it.second }

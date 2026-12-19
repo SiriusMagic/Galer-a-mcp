@@ -3,10 +3,12 @@ package app.luma.gallery.data
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import app.luma.gallery.index.ContentSearch as ContentSearchFold
 
 /** Pinch levels of the Fotos grid: pinch in to see months, again for years (more, smaller photos). */
+/** COVERS is the last pinch: one big card per year with its cover. */
 enum class Zoom(val columns: Int) {
-    DAY(4), MONTH(6), YEAR(10);
+    DAY(4), MONTH(6), YEAR(10), COVERS(1);
     fun coarser() = entries.getOrElse(ordinal + 1) { this }
     fun finer() = entries.getOrElse(ordinal - 1) { this }
 }
@@ -19,14 +21,34 @@ object Library {
     fun isCamera(m: Media) = m.folder.equals("Camera", true) || m.folder.equals("DCIM", true)
     fun isScreenshot(m: Media) = m.folder.contains("screenshot", true) || m.folder.contains("captura", true)
 
+    /** Folders the phone (or Luma) fills by itself become built-in albums; null for camera, screenshots and the rest. */
+    fun systemKind(m: Media): AlbumKind? {
+        val f = ContentSearchFold.fold(m.folder).replace(Regex("[^a-z]"), "")
+        return when {
+            isCamera(m) -> AlbumKind.CAMERA
+            isScreenshot(m) -> AlbumKind.SCREENSHOTS
+            "screenrecord" in f || "grabacionesdepantalla" in f || "grabaciondepantalla" in f -> AlbumKind.RECORDINGS
+            f.startsWith("download") || f.startsWith("descarga") -> AlbumKind.DOWNLOADS
+            "bluetooth" in f -> AlbumKind.BLUETOOTH
+            f.startsWith("collage") -> AlbumKind.COLLAGES
+            f.startsWith("escaneo") || f.startsWith("scan") -> AlbumKind.SCANS
+            else -> null
+        }
+    }
+
+    /** The built-in albums that come from a folder kind, in the order they are shown. */
+    val FOLDER_KINDS = listOf(AlbumKind.RECORDINGS, AlbumKind.DOWNLOADS, AlbumKind.BLUETOOTH, AlbumKind.COLLAGES, AlbumKind.SCANS)
+
     /** Built-in albums (Todas always, then Favoritas…, only those with something in them) and the folders, biggest first. */
     fun albums(media: List<Media>, favorites: Set<String>): Pair<List<Album>, List<Album>> {
         fun album(kind: AlbumKind, items: List<Media>) = Album(builtIn(kind), kind.name, items.size, items.maxByOrNull { it.takenAt }, kind)
-        val pinned = listOf(album(AlbumKind.ALL, media)) + listOf(
+        val kinds = media.associate { it.key to systemKind(it) }
+        val pinned = listOf(album(AlbumKind.ALL, media)) + (listOf(
             AlbumKind.FAVORITES to media.filter { it.key in favorites }, AlbumKind.CAMERA to media.filter(::isCamera),
             AlbumKind.VIDEOS to media.filter { it.isVideo }, AlbumKind.SCREENSHOTS to media.filter(::isScreenshot),
-        ).filter { it.second.isNotEmpty() }.map { (kind, items) -> album(kind, items) }
-        val more = media.filterNot { isCamera(it) || isScreenshot(it) }.groupBy { it.folder.ifBlank { OTHERS } }
+        ) + FOLDER_KINDS.map { kind -> kind to media.filter { kinds[it.key] == kind } })
+            .filter { it.second.isNotEmpty() }.map { (kind, items) -> album(kind, items) }
+        val more = media.filter { kinds[it.key] == null }.groupBy { it.folder.ifBlank { OTHERS } }
             .map { (name, items) -> Album(name, name, items.size, items.maxByOrNull { it.takenAt }) }
             .sortedWith(compareByDescending<Album> { it.count }.thenBy { it.name.lowercase() })
         return pinned to more
@@ -42,6 +64,7 @@ object Library {
                 builtIn(AlbumKind.VIDEOS) -> item.isVideo
                 builtIn(AlbumKind.SCREENSHOTS) -> isScreenshot(item)
                 builtIn(AlbumKind.FAVORITES) -> item.key in favorites
+                in FOLDER_KINDS.map(::builtIn) -> builtIn(systemKind(item) ?: AlbumKind.FOLDER) == album
                 else -> item.folder.ifBlank { OTHERS } == album
             }
             val text = "${item.name} ${item.folder}".lowercase()
@@ -56,8 +79,16 @@ object Library {
     fun sections(media: List<Media>, zoom: Zoom, zone: ZoneId = ZoneId.systemDefault()): List<Pair<LocalDate, List<Media>>> =
         media.sortedByDescending { it.takenAt }.groupBy {
             val day = Instant.ofEpochMilli(it.takenAt).atZone(zone).toLocalDate()
-            when (zoom) { Zoom.DAY -> day; Zoom.MONTH -> day.withDayOfMonth(1); Zoom.YEAR -> day.withDayOfYear(1) }
+            when (zoom) { Zoom.DAY -> day; Zoom.MONTH -> day.withDayOfMonth(1); Zoom.YEAR, Zoom.COVERS -> day.withDayOfYear(1) }
         }.toList()
+
+    /** Whole days left before Android empties [item] from the trash (rounded up; 0 when due or unknown). */
+    fun daysLeft(item: Media, nowMs: Long = System.currentTimeMillis()): Int {
+        if (item.expiresAt <= 0) return 0
+        val left = item.expiresAt * 1000 - nowMs
+        return if (left <= 0) 0 else ((left + DAY_MS - 1) / DAY_MS).toInt()
+    }
+    const val DAY_MS = 86_400_000L
 
     /** «01:09» or «1:02:03». */
     fun duration(ms: Long): String {

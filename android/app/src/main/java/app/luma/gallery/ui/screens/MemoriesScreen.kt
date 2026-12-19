@@ -56,4 +56,9 @@ import java.time.format.TextStyle
     Memory.Kind.ON_THIS_DAY -> stringResource(R.string.memory_on_this_day, memory.year)
     Memory.Kind.MONTH -> Month.of(memory.month).getDisplayName(TextStyle.FULL_STANDALONE, LocalConfiguration.current.locales[0])
         .replaceFirstChar { it.titlecase() } + " " + memory.year
+    Memory.Kind.SEASON -> stringResource(when (memory.month) {
+        3 -> R.string.memory_spring; 6 -> R.string.memory_summer; 9 -> R.string.memory_autumn; else -> R.string.memory_winter
+    }, memory.year)
+    Memory.Kind.WEEKEND -> stringResource(R.string.memory_weekend, java.time.LocalDate.of(memory.year, memory.month, memory.day)
+        .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)))
 }

@@ -58,7 +58,7 @@ class ScreenshotsTest {
         compose.onAllNodesWithText("Memorias").onFirst().assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-memories.png")
         compose.runOnIdle { state.go(Page.SEARCH) }
-        compose.onNodeWithText("Busca por nombre o álbum…").assertExists()
+        compose.onNodeWithText("Busca con una frase: «videos de marzo»…").assertExists()
         onView(isRoot()).captureRoboImage("build/screenshots/luma-search.png")
         compose.runOnIdle { state.go(Page.PHOTOS); state.viewing = items[0] }
         compose.onNodeWithText("Detalles").assertDoesNotExist()

@@ -19,13 +19,18 @@ data class Media(
     val durationMs: Long = 0,
     /** When it was taken (ms); falls back to when it was added. */
     val takenAt: Long = dateAdded * 1000,
+    /** Only in «Eliminado recientemente»: when Android deletes it for good (seconds since 1970; 0 = unknown). */
+    val expiresAt: Long = 0,
 ) {
     /** Unique across photos and videos (MediaStore ids are shared by both tables). */
     val key: String get() = "${if (isVideo) "v" else "i"}$id"
 }
 
-/** Built-in albums first (Todas, Cámara, Videos, Capturas, Favoritas), then «Más álbumes» (one per folder). */
-enum class AlbumKind { ALL, CAMERA, VIDEOS, SCREENSHOTS, FAVORITES, FOLDER }
+/**
+ * Built-in albums first (Todas, Favoritas, Cámara, Videos, Capturas, Grabaciones de pantalla, Descargas, Bluetooth,
+ * Collages, Escaneos), then «Más álbumes» (one per folder).
+ */
+enum class AlbumKind { ALL, CAMERA, VIDEOS, SCREENSHOTS, FAVORITES, RECORDINGS, DOWNLOADS, BLUETOOTH, COLLAGES, SCANS, FOLDER }
 
 /** [id] is the folder name for FOLDER, or "@kind" for a built-in album (so a folder called «Videos» never clashes). */
 data class Album(val id: String, val name: String, val count: Int, val cover: Media?, val kind: AlbumKind = AlbumKind.FOLDER)

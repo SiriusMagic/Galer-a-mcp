@@ -48,7 +48,9 @@ class LibraryTest {
         // Pinch in: months, then years (more and smaller photos); pinch out goes back.
         assertEquals(listOf(LocalDate.of(1970, 1, 1)), Library.sections(all, app.luma.gallery.data.Zoom.MONTH, ZoneOffset.UTC).map { it.first })
         assertEquals(4, Library.sections(all, app.luma.gallery.data.Zoom.YEAR, ZoneOffset.UTC).single().second.size)
-        assertEquals(app.luma.gallery.data.Zoom.YEAR, app.luma.gallery.data.Zoom.DAY.coarser().coarser().coarser())
+        assertEquals(app.luma.gallery.data.Zoom.YEAR, app.luma.gallery.data.Zoom.DAY.coarser().coarser())
+        // The last pinch shows one cover per year, and stays there.
+        assertEquals(app.luma.gallery.data.Zoom.COVERS, app.luma.gallery.data.Zoom.DAY.coarser().coarser().coarser().coarser())
         assertEquals(app.luma.gallery.data.Zoom.DAY, app.luma.gallery.data.Zoom.MONTH.finer().finer())
         assertEquals("1:01:01", Library.duration(3_661_000))
     }

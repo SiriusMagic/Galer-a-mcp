@@ -14,6 +14,12 @@ object MediaAccess {
         else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
 
+    /** «Ubicación de fotos» (Álbumes › Lugares): without it Android hides the GPS written in each photo. */
+    const val LOCATION = Manifest.permission.ACCESS_MEDIA_LOCATION
+
+    fun location(context: android.content.Context) =
+        ContextCompat.checkSelfPermission(context, LOCATION) == PackageManager.PERMISSION_GRANTED
+
     fun granted(context: android.content.Context): Boolean = permissions().any {
         ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
     }
