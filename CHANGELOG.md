@@ -1,3 +1,71 @@
+# Luma 1.0.0: herramientas para organizar, editar y crear
+
+Todo se calcula en el teléfono, con código propio (sin internet, sin modelos externos ni librerías nuevas salvo
+`androidx.exifinterface`). Para cambiar o borrar fotos se usan las peticiones de MediaStore: Android pide confirmación.
+
+**Organizar**
+- **Ráfagas:** fotos de la misma cámara con nombre en serie y menos de 1 s entre una y otra (3 o más) se agrupan en
+  Álbumes › Ráfagas. Al abrir una se marcan las que valen: «Conservar solo estas» (las demás van a Eliminado recientemente) o «Conservar todas».
+- **Álbumes del sistema:** además de Cámara, Videos, Capturas y Favoritos, aparecen Grabaciones de pantalla,
+  Descargas, Bluetooth, Collages y Escaneos según la carpeta.
+- **Álbumes a tu gusto** (mantener pulsado un álbum): Renombrar (avisa si el nombre es largo, repetido o con
+  caracteres no válidos), Fusionar con otro álbum, Eliminar, Mover a «Otros álbumes» / sacarlo de ahí y quitar la
+  portada elegida. «Ordenar» por número de fotos, nombre, más nuevo, más antiguo o a mano (flechas ↑ ↓).
+- **Portadas:** desde el visor, ⋮ › «Usar como portada del álbum» o «… del año». Pellizcar en Fotos llega a una
+  nueva vista por años, cada uno con su portada.
+- **Lugares:** lee las coordenadas GPS del EXIF (pide el permiso estrecho `ACCESS_MEDIA_LOCATION` solo al entrar en
+  Lugares) y agrupa las fotos por zona (~11 km), sin nombres de ciudad porque eso necesitaría internet.
+- **Papelera:** cada foto muestra los días que le quedan antes de borrarse.
+- **Detalles ampliados:** cámara, objetivo, apertura, exposición, ISO, distancia focal, flash, resolución y
+  coordenadas.
+- **Buscar por frase:** «fotos de la playa en verano de 2023», «videos de ayer», «capturas del mes pasado»,
+  «favoritas de diciembre»: se entienden meses, estaciones, años, hoy/ayer, esta semana/mes/año, tipo y favoritas;
+  el resto busca en nombre y álbum.
+- **Memorias nuevas:** estaciones del año y fines de semana con muchas fotos, además de «Un día como hoy» y meses.
+- **Widget «Foto destacada»** para la pantalla de inicio: una foto al día (de «Un día como hoy», si no de favoritas o de todas); tocarla abre Luma.
+
+**Editar**
+- **15 filtros nuevos con nombre propio** (Brisa, Ámbar, Bosque, Grafito, Lavanda, Coral, Menta, Ocaso, Nieve,
+  Cobre, Medianoche, Desierto, Polar, Pétalo, Contraluz), hechos con matrices de color propias.
+- **Marca de agua:** fecha y hora de la foto, solo la fecha o texto propio; cinco posiciones, cinco tamaños y color.
+- **Quitar objetos:** se pinta sobre lo que sobra y se rellena difundiendo los bordes de alrededor (sin IA).
+- **HD ×2:** duplica la resolución con escalado suave y un toque de nitidez.
+- **Guardar:** «Copia nueva» (como antes) o «Reemplazar original» (solo JPEG, con confirmación de Android). Se
+  recuerda en Ajustes › Galería.
+
+**Crear** (desde «Más» en la selección o el visor)
+- **Collage** de 2 a 9 fotos con varios diseños y fondo blanco o negro; se guarda en Pictures/Collages.
+- **Presentación:** pase de fotos a pantalla completa con Fundido, Deslizar o Acercar (Ken Burns), segundos por foto
+  y música elegida del teléfono. Desde la selección, el visor o la barra de un álbum.
+- **Escanear documento:** encuentra las esquinas de la hoja (se pueden arrastrar), endereza la perspectiva y da
+  Color, Documento (sin sombras) o B/N; guarda imágenes en Escaneos o un PDF.
+- **Video:** recortar sin volver a codificar, exportar un tramo como **GIF** (hasta 5 s, 10 fps, paleta propia) y
+  sacar el video de una **foto en movimiento**.
+
+**Herramientas MCP nuevas** (R = lectura, W = crea archivos nuevos o guarda preferencias; ninguna mueve, reemplaza ni
+borra): `gallery_bursts` (R), `gallery_burst_keep` (R, solo plan), `gallery_year_cover` (R), `gallery_album_cover`
+(W), `gallery_album_set_visible` (W), `gallery_album_reorder` (W), `gallery_places` (R), `gallery_trash` (R, con días
+restantes), `gallery_memories` (R), `gallery_filters` (R), `gallery_edit_apply` (W, copia nueva), `gallery_collage`
+(W), `gallery_export_gif` (W), `gallery_video_trim` (W), `gallery_scan_document` (W), `gallery_motion_video` (W) y
+`gallery_slideshow` (R, plan). `gallery_search` entiende frases (devuelve `understood`) y `gallery_info` trae el EXIF.
+
+**Intenciones en Arka:** «muéstrame las ráfagas» → `gallery_bursts`; «qué fotos tengo en la papelera» →
+`gallery_trash`; «fotos de mis viajes / por lugares» → `gallery_places`; «mis memorias» → `gallery_memories`; «pon esta
+foto de portada» → `gallery_album_cover`; «oculta / muestra el álbum X» → `gallery_album_set_visible`; «ordena mis
+álbumes» → `gallery_album_reorder`; «aplica el filtro Ámbar / ponle marca de agua» → `gallery_edit_apply`
+(`gallery_filters` da los nombres); «haz un collage con estas» → `gallery_collage`; «hazme un GIF de este video» →
+`gallery_export_gif`; «recorta este video» → `gallery_video_trim`; «escanea este documento» →
+`gallery_scan_document`; «saca el video de esta foto» → `gallery_motion_video`; «haz una presentación» →
+`gallery_slideshow`. Sin herramienta: el widget, los días en la papelera (ya en `gallery_trash`) y la vista por años
+(ya en `gallery_year_cover`), porque son solo cómo se ve.
+
+**Permisos:** nuevo `ACCESS_MEDIA_LOCATION` (solo para leer el GPS de tus fotos, se pide en Lugares). Sigue sin
+permiso de internet.
+
+**Probado** con pruebas unitarias, de Robolectric y capturas de pantalla. **No probado en un teléfono real:** recortar
+video (MediaMuxer), GIF desde fotogramas de video, video de fotos en movimiento, widget, «Reemplazar original», GPS
+con el permiso concedido, música de la presentación, escáner con fotos reales y guardar collages.
+
 # Luma 0.13.5: estados y errores
 
 - **Mientras lee tus fotos** se ve la silueta de la cuadrícula en vez de «Cargando tus fotos…».

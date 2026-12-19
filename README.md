@@ -1,22 +1,25 @@
 # Galería MCP · Luma
 
 **Luma** es una galería Android local, privada y sin publicidad. La meta del proyecto es que una IA (Claude,
-ChatGPT…) pueda **buscar tus fotos sin verlas**: Luma guarda en el teléfono una descripción de cada imagen en forma de
-**vectores** y la IA pregunta por texto («la foto del perro en la playa»), igual que Stone ofrece su música por MCP.
+ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, igual que Stone ofrece su música por MCP.
 
-## Estado (0.13.2)
+## Estado (1.0.0)
 
-- **Búsqueda inteligente:** cada foto se analiza en el teléfono (ML Kit, sin internet): qué aparece y qué texto tiene.
-  Se guarda como un vector local y se busca en español («perro en la playa», «recibo», «cumpleaños»).
-- Fotos por día con duración de videos, selección múltiple, álbumes (Todas, Favoritos, Cámara, Videos, Capturas y
-  Más álbumes), Eliminado recientemente con restaurar, visor con menú ⋮ y Detalles, y Ajustes.
-- **Nuevo álbum, Mover y Copiar**, **Ocultar** en una **Bóveda** con el bloqueo del teléfono, **Exportar a PDF** y
-  **Memorias** (un día como hoy, meses y temas).
-- **Herramientas para Arka (IPC firmado):** tu IA busca en tus fotos sin verlas (`gallery_*`), solo a través de Arka.
-- Temas, pellizcar por meses/años, deslizar para seleccionar, videos dentro de Luma y «Abrir con» con Stone primero.
-- Solo permiso de **leer fotos y videos**; sin permiso de internet. Sin anuncios.
+- **Organizar:** fotos por día, meses y años (con portada por año), selección múltiple, álbumes del sistema (Cámara,
+  Videos, Capturas, Favoritos, Grabaciones, Descargas, Bluetooth, Collages, Escaneos) y los tuyos: renombrar, fusionar,
+  eliminar, ordenar, portada y «Otros álbumes». Ráfagas, Lugares (GPS de la foto, sin internet), Memorias, Bóveda con el
+  bloqueo del teléfono y Eliminado recientemente con los días que quedan.
+- **Buscar por frase** en el teléfono: «capturas del mes pasado», «videos de verano de 2023», más nombre y álbum.
+- **Editar:** recortar, ajustes, 22 filtros, dibujar, texto, mosaico, marca de agua, quitar objetos, HD ×2 y Estudio
+  IA local; guardar como copia o reemplazar el original (con confirmación de Android).
+- **Crear:** collage, presentación con música, escáner de documentos (imágenes o PDF), recortar video, GIF y video de
+  las fotos en movimiento. Widget «Foto destacada».
+- **Herramientas para Arka (IPC firmado):** tu IA busca y crea en tus fotos sin verlas (`gallery_*`), solo a través
+  de Arka.
+- Permisos: **leer fotos y videos** y **ubicación de las fotos** (solo para Lugares). Sin permiso de internet. Sin
+  anuncios.
 
-APK: [`android/Luma-0.13.2.apk`](android/Luma-0.13.2.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
+APK: [`android/Luma-1.0.0.apk`](android/Luma-1.0.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
 
 ## Compilar y probar
 
@@ -29,4 +32,4 @@ Las capturas de las pantallas quedan en `android/app/build/screenshots/`.
 
 ## Siguiente
 
-Ver [ROADMAP.md](ROADMAP.md): herramientas MCP (ahora por IPC con Arka) y búsqueda por vectores.
+Ver [ROADMAP.md](ROADMAP.md): lo que queda fuera y por qué.
