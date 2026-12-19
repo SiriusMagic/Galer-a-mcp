@@ -57,6 +57,10 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     var collage by mutableStateOf<List<Media>?>(null)
     var scanning by mutableStateOf<List<Media>?>(null)
     var trimming by mutableStateOf<Media?>(null)
+    /** «Exportar a PDF»: the photos to order before the PDF is made. */
+    var pdfPages by mutableStateOf<List<Media>?>(null)
+    /** What «Leer código QR» found ("" none; null: no dialog). */
+    var qr by mutableStateOf<String?>(null)
     /** Keys picked with a long press; selection mode while not empty. */
     var selected by mutableStateOf(emptySet<String>()); private set
 
@@ -74,7 +78,16 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     val hiddenPicked: List<Hidden> get() = hidden.filter { it.id in vaultPicked }
     fun clearHiddenPick() { vaultPicked = emptySet() }
 
-    val memories: List<Memory> get() = Memories.build(media)
+    /** The memories, without the photos taken out of them («Quitar de esta memoria»). */
+    val memories: List<Memory> get() = Memories.without(Memories.build(media), albumPrefs.memoryOut)
+    /** «Quitar de esta memoria»: the picked photos leave the open memory (they stay in the gallery). */
+    fun removeFromMemory() {
+        val id = memory ?: return
+        val keys = selected
+        updateAlbums { it.copy(memoryOut = Memories.remove(it.memoryOut, id, keys)) }
+        selected = emptySet()
+        if (memories.none { it.id == id }) memory = null
+    }
     fun openMemory(id: String?) { memory = id; selected = emptySet() }
     /** «+»: name a new album, then pick the photos for it in Fotos. */
     fun startNewAlbum(name: String) { target = name; page = Page.PHOTOS; album = null; selected = emptySet() }
@@ -93,6 +106,11 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     /** An AI changed them (Modo MCP). */
     fun showAlbumPrefs(prefs: AlbumPrefs) { albumPrefs = prefs }
     /** «Conservar todas»: the burst leaves the list. */
+    /** Sliding a year's cover: the next (or previous) photo of that year becomes its cover. */
+    fun slideYearCover(year: Int, delta: Int) {
+        val current = years.firstOrNull { it.year == year }?.cover?.key
+        AlbumRules.nextCover(media, year, current, delta)?.let { key -> updateAlbums { it.copy(covers = it.covers + ("year:$year" to key)) } }
+    }
     fun keepBurst(id: String) { keptBursts = keptBursts + id; saveKept(keptBursts); burst = null }
     fun openBurst(id: String?) { burst = id; selected = emptySet() }
     fun openPlace(id: String?) { place = id; selected = emptySet() }

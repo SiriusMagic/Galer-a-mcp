@@ -114,7 +114,7 @@
     <string name="edit_saved">Saved as a copy in «%1$s»</string>
     <string name="edit_save_failed">The copy could not be saved</string>
     <string name="edit_load_failed">The photo could not be opened for editing</string>
-    <string name="edit_studio">AI Studio</string>
+    <string name="edit_studio">Touch-up</string>
     <string name="edit_crop">Crop</string>
     <string name="edit_adjust">Adjust</string>
     <string name="edit_filters">Filters</string>
@@ -315,11 +315,51 @@
         <item quantity="other">%d days</item>
     </plurals>
     <plurals name="album_delete_text">
-        <item quantity="one">Its item goes to Recently deleted; Android asks first.</item>
-        <item quantity="other">Its %d items go to Recently deleted; Android asks first.</item>
+        <item quantity="one">What about its item? Android asks first either way.</item>
+        <item quantity="other">What about its %d items? Android asks first either way.</item>
     </plurals>
     <plurals name="name_too_long">
         <item quantity="one">At most %d character</item>
         <item quantity="other">At most %d characters</item>
     </plurals>
+    <string name="album_cutouts">Cutouts</string>
+    <plurals name="already_there">
+        <item quantity="one">%d was already there.</item>
+        <item quantity="other">%d were already there.</item>
+    </plurals>
+    <plurals name="album_removed">
+        <item quantity="one">Album removed: %d item stays in Photos.</item>
+        <item quantity="other">Album removed: %d items stay in Photos.</item>
+    </plurals>
+    <string name="album_delete_keep">Remove only the album (photos stay in Photos)</string>
+    <string name="album_delete_all">Delete the photos too</string>
+    <string name="memory_remove">Remove from this memory</string>
+    <string name="motion_off">Remove motion</string>
+    <string name="motion_off_done">Saved without motion.</string>
+    <string name="motion_edit_title">This photo has motion</string>
+    <string name="motion_edit_text">The edit is saved as a still photo: the short video is not kept. To keep it first, use ⋮ › Extract video.</string>
+    <string name="settings_widget">«Featured photo» widget</string>
+    <string name="settings_widget_hint">When off, the home-screen widget shows no photo.</string>
+    <string name="widget_off">Turned off in Luma\'s settings</string>
+    <string name="widget_no_access">Open Luma and allow it to see your photos</string>
+    <string name="slide_theme_classic">Classic</string>
+    <string name="slide_theme_light">Light</string>
+    <string name="slide_theme_film">Film</string>
+    <string name="slide_aspect_full">Screen</string>
+    <string name="pdf_order_hint">Hold ≡ and drag (or use ↑ ↓) to order the pages.</string>
+    <plurals name="pdf_left_out">
+        <item quantity="one">Up to %1$d pages: %2$d photo is left out.</item>
+        <item quantity="other">Up to %1$d pages: %2$d photos are left out.</item>
+    </plurals>
+    <string name="pdf_drag">Drag</string>
+    <string name="pdf_create">Create PDF</string>
+    <string name="edit_expand">Expand</string>
+    <string name="edit_suggest">Framing</string>
+    <string name="edit_crop_hint">Framing suggests a crop by the rule of thirds (tap again for the next). Expand grows the canvas to the chosen shape by mirroring the edges; no AI.</string>
+    <string name="qr_read">Read QR code</string>
+    <string name="qr_title">QR code</string>
+    <string name="qr_none">No QR code was found in this photo.</string>
+    <string name="qr_wifi">Wi-Fi network: %s</string>
+    <string name="qr_open">Open</string>
+    <string name="qr_copy">Copy</string>
 </resources>

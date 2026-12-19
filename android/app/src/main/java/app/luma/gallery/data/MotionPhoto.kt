@@ -27,6 +27,9 @@ object MotionPhoto {
         return null
     }
 
+    /** «Quitar movimiento»: just the picture (everything before the video), or null when there is no video. */
+    fun still(bytes: ByteArray): ByteArray? = videoStart(bytes)?.let { bytes.copyOfRange(0, it) }
+
     private fun isFtyp(b: ByteArray, at: Int) = at + 8 <= b.size && String(b, at + 4, 4, Charsets.ISO_8859_1) == "ftyp"
 
     /** An end-of-picture marker (FF D9) somewhere before [at]. */

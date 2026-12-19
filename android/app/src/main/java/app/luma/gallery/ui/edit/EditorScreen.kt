@@ -37,15 +37,23 @@ object EditColors {
 }
 
 /**
- * «Editar»: the photo in the middle; at the bottom the sections (Estudio IA, Recortar, Ajustes, Filtros, Dibujar,
+ * «Editar»: the photo in the middle; at the bottom the sections (Retoque, Recortar, Ajustes, Filtros, Dibujar,
  * Mosaico, Texto), or the open section with ✕ and ✓. [save] writes a copy and says whether it worked.
  */
 @Composable fun EditorScreen(state: EditorState, onClose: () -> Unit, saveMode: SaveMode? = SaveMode.COPY,
-    rememberMode: (SaveMode) -> Unit = {}, save: suspend (Bitmap, SaveMode) -> Boolean) {
+    rememberMode: (SaveMode) -> Unit = {}, motion: Boolean = false, save: suspend (Bitmap, SaveMode) -> Boolean) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var asking by remember { mutableStateOf(false) }
     fun go(mode: SaveMode) { state.picture?.let { p -> saving = true; scope.launch { if (save(p, mode)) onClose(); saving = false } } }
+    // A motion photo loses its video when saved: said once before saving.
+    var warned by remember { mutableStateOf(false) }
+    var warning by remember { mutableStateOf(false) }
+    fun save() { if (saveMode == null) asking = true else go(saveMode) }
+    if (warning) androidx.compose.material3.AlertDialog({ warning = false }, title = { Text(stringResource(R.string.motion_edit_title)) },
+        text = { Text(stringResource(R.string.motion_edit_text)) },
+        confirmButton = { androidx.compose.material3.TextButton({ warning = false; warned = true; save() }) { Text(stringResource(R.string.edit_save)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ warning = false }) { Text(stringResource(R.string.cancel)) } })
     if (asking) SaveDialog({ asking = false }) { mode, keep -> asking = false; if (keep) rememberMode(mode); go(mode) }
     BackHandler { if (state.tool != null) state.cancel() else onClose() }
     Column(Modifier.fillMaxSize().background(EditColors.Back).systemBarsPadding()) {
@@ -56,7 +64,7 @@ object EditColors {
                 Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.edit_undo), tint = Color.White)
             }
             val canSave = state.tool == null && state.changed && !state.busy && !saving
-            IconButton({ if (saveMode == null) asking = true else go(saveMode) }, enabled = canSave) {
+            IconButton({ if (motion && !warned) warning = true else save() }, enabled = canSave) {
                 Icon(Icons.Default.Save, stringResource(R.string.edit_save), tint = if (canSave) Color.White else EditColors.Muted)
             }
         }

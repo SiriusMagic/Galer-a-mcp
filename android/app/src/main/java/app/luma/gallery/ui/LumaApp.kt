@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import app.luma.gallery.R
 import app.luma.gallery.data.AlbumKind
 import app.luma.gallery.data.Media
+import kotlinx.coroutines.launch
 import com.zirakusa.familia.ui.FamiliaErrorState
 import com.zirakusa.familia.ui.FamiliaSkeletonGrid
 
@@ -28,6 +29,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     /** Photos waiting for «Mover / Copiar a…» (null: no dialog), and whether «+» only asks a name. */
     var toAlbum by remember { mutableStateOf<List<Media>?>(null) }
     var naming by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val select: @Composable RowScope.() -> Unit = { Action(Icons.Default.LibraryAddCheck, R.string.select) { state.selectAll() } }
     val settings: @Composable RowScope.() -> Unit = { Action(Icons.Default.Settings, R.string.settings) { state.go(Page.SETTINGS) } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -35,7 +37,8 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             !hasPermission -> PermissionScreen(onGrant)
             // Reading MediaStore the first time: the shape of the grid that is coming, not a lone «Cargando…».
             !state.loaded -> FamiliaSkeletonGrid(Modifier.statusBarsPadding().padding(top = 72.dp), columns = 4, rows = 7, gap = 2.dp)
-            state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook, saveMode = actions.saveMode(), onSaveMode = actions.setSaveMode) {
+            state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook, saveMode = actions.saveMode(), onSaveMode = actions.setSaveMode,
+                widgetOn = actions.widgetOn(), onWidget = actions.setWidgetOn) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
             state.page == Page.ALBUMS || state.page == Page.OTHERS -> AlbumsPage(state, actions) { naming = true; toAlbum = emptyList() }
@@ -49,7 +52,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
                 Header(stringResource(R.string.places), { state.back() }) { settings() }
             }
             state.page == Page.PHOTOS && state.album == null && state.target == null && state.zoom == app.luma.gallery.data.Zoom.COVERS ->
-                YearsScreen(state.years, { state.zoom = app.luma.gallery.data.Zoom.YEAR }, { state.zoom = app.luma.gallery.data.Zoom.YEAR }) {
+                YearsScreen(state.years, { state.zoom = app.luma.gallery.data.Zoom.YEAR }, { state.zoom = app.luma.gallery.data.Zoom.YEAR }, state::slideYearCover) {
                     Header(stringResource(R.string.years), null) { select(); settings() }
                 }
             state.page == Page.MEMORIES && state.memory == null -> MemoriesScreen(state.memories, { state.openMemory(it) }) {
@@ -72,15 +75,17 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
         Viewer(state.visible.ifEmpty { listOf(item) }, item, state.favorites,
             ViewerActions(state::toggleFavorite, { actions.share(listOf(it)) }, { if (it.isVideo) state.trimming = it else state.editing = it }, actions.trash?.let { t -> { m -> t(listOf(m)) } },
                 actions.wallpaper, actions.copyClipboard, actions.openWith, toAlbum = { toAlbum = listOf(it); naming = false },
-                hide = { actions.hide(listOf(it)) }, pdf = { actions.pdf(listOf(it)) }, exif = actions.exif,
+                hide = { actions.hide(listOf(it)) }, pdf = { state.pdfPages = listOf(it) }, exif = actions.exif,
                 albumCover = state.album?.takeIf { state.page == Page.PHOTOS }?.let { id -> { m -> state.updateAlbums { it.copy(covers = it.covers + (id to m.key)) } } },
                 yearCover = { m -> val y = java.time.Instant.ofEpochMilli(m.takenAt).atZone(java.time.ZoneId.systemDefault()).year
                     state.updateAlbums { it.copy(covers = it.covers + ("year:$y" to m.key)) } },
-                scan = { state.scanning = listOf(it) }, motion = actions.motionVideo,
+                scan = { state.scanning = listOf(it) }, motion = actions.motionVideo, motionOff = actions.motionOff,
+                qr = { m -> scope.launch { state.qr = actions.readQr(m).orEmpty() } },
                 slideshow = { m -> val all = state.visible; val i = all.indexOf(m).coerceAtLeast(0); state.slideshow = all.drop(i) + all.take(i) }),
             onShowing = { state.viewing = it }, onClose = { state.viewing = null })
     }
     state.editing?.let { item -> Editor(item, actions) { state.editing = null } }
+    state.qr?.let { text -> QrDialog(text, { actions.openUri(it); state.qr = null }, { actions.copyText(it); state.qr = null }) { state.qr = null } }
     Overlays(state, actions)
 }
 
@@ -95,12 +100,14 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     var attempt by remember(item.key) { mutableIntStateOf(0) }
     LaunchedEffect(item.key, attempt) { failed = false; actions.loadEdit(item)?.let { editor.start(it, item.takenAt) } ?: run { failed = true } }
     var mode by remember { mutableStateOf(actions.saveMode()) }
+    var motion by remember(item.key) { mutableStateOf(false) }
+    LaunchedEffect(item.key) { motion = actions.isMotion(item) }
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (failed) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
             BackHandler(onBack = onClose)
             FamiliaErrorState(onClose, title = stringResource(R.string.edit_load_failed),
                 message = stringResource(R.string.edit_load_failed_text), onRetry = { attempt++ })
-        } else app.luma.gallery.ui.edit.EditorScreen(editor, onClose, mode, { mode = it; actions.setSaveMode(it) }) { p, m -> actions.saveEdit(item, p, m) }
+        } else app.luma.gallery.ui.edit.EditorScreen(editor, onClose, mode, { mode = it; actions.setSaveMode(it) }, motion) { p, m -> actions.saveEdit(item, p, m) }
     }
 }
 
@@ -129,8 +136,9 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             Triple(Icons.Default.PhotoAlbum, R.string.to_album) { onToAlbum(picked) },
             actions.trash?.let { trash -> Triple(Icons.Default.Delete, R.string.delete) { trash(picked); state.clearSelection() } },
             Triple(Icons.Default.Close, R.string.cancel) { state.clearSelection() }),
-            more = listOf(R.string.hide to { actions.hide(picked); state.clearSelection() },
-                R.string.export_pdf to { actions.pdf(picked); state.clearSelection() },
+            more = listOfNotNull(R.string.hide to { actions.hide(picked); state.clearSelection() },
+                (R.string.memory_remove to { state.removeFromMemory() }).takeIf { state.page == Page.MEMORIES && state.memory != null },
+                R.string.export_pdf to { state.pdfPages = picked.filterNot { it.isVideo }; state.clearSelection() },
                 R.string.collage to { state.collage = picked.filterNot { it.isVideo }; state.clearSelection() },
                 R.string.slideshow to { state.slideshow = picked; state.clearSelection() },
                 R.string.scan_document to { state.scanning = picked.filterNot { it.isVideo }; state.clearSelection() }))
@@ -168,6 +176,11 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
                 Header(title, if (back) ({ state.back() }) else null) {
                     if (state.target == null) {
                         if (back && state.page != Page.TRASH && state.visible.any { !it.isVideo }) Action(Icons.Default.Slideshow, R.string.slideshow) { state.slideshow = state.visible }
+                        // A memory is exported as a PDF or a collage (of its first photos).
+                        if (state.memory != null) {
+                            Action(Icons.Default.PictureAsPdf, R.string.export_pdf) { state.pdfPages = state.visible.filterNot { it.isVideo } }
+                            Action(Icons.Default.Dashboard, R.string.collage) { state.collage = state.visible.filterNot { it.isVideo }.take(app.luma.gallery.edit.Collages.MAX) }
+                        }
                         select(); settings()
                     }
                 }

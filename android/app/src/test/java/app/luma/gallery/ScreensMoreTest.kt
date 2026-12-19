@@ -50,7 +50,7 @@ class ScreensMoreTest {
     @Test fun albumsCardMenuRenameAndSort() {
         val moved = ArrayList<Pair<Int, String>>()
         val state = GalleryState().apply { show(all, listOf(gone)) }
-        compose.setContent { LumaTheme { LumaApp(state, true, {}, GalleryActions(trash = {}, move = { items, to -> moved += items.size to to })) } }
+        compose.setContent { LumaTheme { LumaApp(state, true, {}, GalleryActions(trash = {}, moveAlbum = { _, items, to -> moved += items.size to (to ?: "-") })) } }
         compose.runOnIdle { state.go(Page.ALBUMS) }
         compose.onNodeWithText("Ráfagas").performScrollTo().assertExists()
         compose.onNodeWithText("Lugares").assertExists()
@@ -68,6 +68,12 @@ class ScreensMoreTest {
         compose.onNodeWithContentDescription("Ordenar álbumes").performClick()
         compose.onNodeWithText("Por nombre").performClick()
         assertEquals(AlbumSort.NAME, state.albumPrefs.sort)
+        // «Eliminar álbum» › «Quitar solo el álbum»: the photos move out of it (to no album), none goes to the trash.
+        compose.onNodeWithText("Familia").performTouchInput { longClick() }
+        compose.onNodeWithText("Eliminar álbum").performClick()
+        compose.onNodeWithText("Eliminar también las fotos").assertExists()
+        compose.onNodeWithText("Quitar solo el álbum", substring = true).performClick()
+        assertEquals(listOf(3 to "Familia", 1 to "-"), moved)
     }
 
     @Test fun burstKeepsOnlyTheTickedShot() {

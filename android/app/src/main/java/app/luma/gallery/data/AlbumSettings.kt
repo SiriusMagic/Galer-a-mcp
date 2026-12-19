@@ -19,12 +19,13 @@ class AlbumSettings(context: Context) {
             order = o.optJSONArray("order").strings(),
             others = o.optJSONArray("others").strings().toSet(),
             covers = o.optJSONObject("covers")?.let { c -> c.keys().asSequence().associateWith { c.getString(it) } }.orEmpty(),
+            memoryOut = o.optJSONArray("memoryOut").strings().toSet(),
         )
     }.getOrDefault(AlbumPrefs())
 
     fun write(p: AlbumPrefs) = prefs.edit {
         putString(KEY, JSONObject().put("sort", p.sort.name).put("order", JSONArray(p.order)).put("others", JSONArray(p.others.toList()))
-            .put("covers", JSONObject(p.covers)).toString())
+            .put("covers", JSONObject(p.covers)).put("memoryOut", JSONArray(p.memoryOut.toList())).toString())
     }
 
     fun update(change: (AlbumPrefs) -> AlbumPrefs): AlbumPrefs = change(read()).also(::write)
@@ -32,6 +33,11 @@ class AlbumSettings(context: Context) {
     var keptBursts: Set<String>
         get() = prefs.getStringSet("bursts.kept", emptySet()).orEmpty().toSet()
         set(value) = prefs.edit { putStringSet("bursts.kept", value) }
+
+    /** Ajustes › «Widget Foto destacada»: off hides it from the widget list and empties the ones placed. */
+    var widget: Boolean
+        get() = prefs.getBoolean("widget.on", true)
+        set(value) = prefs.edit { putBoolean("widget.on", value) }
 
     /** «Cómo guardar» after editing (null: ask each time until the person ticks «Recordar»). */
     var saveMode: SaveMode?

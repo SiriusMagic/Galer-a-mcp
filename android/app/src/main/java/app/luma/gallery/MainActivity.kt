@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import androidx.core.net.toUri
 import android.provider.MediaStore
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -12,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.luma.gallery.data.AlbumRules
 import app.luma.gallery.data.AlbumSettings
 import app.luma.gallery.data.Appearance
 import app.luma.gallery.data.ExifReader
@@ -98,6 +100,26 @@ class MainActivity : FragmentActivity() {
                     confirm.launch(IntentSenderRequest.Builder(request.intentSender).build())
                 }
                 fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+                /**
+                 * A move of whole albums (Renombrar, Fusionar, «Quitar solo el álbum») or one an AI asked for: Android
+                 * asks the person, then the files move and the album's settings follow. One at a time.
+                 */
+                fun moveAsked(r: McpMode.MoveRequest) {
+                    if (r.items.isEmpty() || Build.VERSION.SDK_INT < 30) { r.from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, r.album) } }; return }
+                    ask(MediaStore.createWriteRequest(contentResolver, r.items.map { it.uri })) { ok ->
+                        if (ok) {
+                            val n = writer.move(r.items, r.album)
+                            r.from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, r.album) } }
+                            say(if (r.album == null) resources.getQuantityString(R.plurals.album_removed, n, n) else resources.getQuantityString(R.plurals.moved, n, n, r.album))
+                        }
+                        McpMode.nextMove()?.let { next -> runOnUiThread { moveAsked(next) } }
+                    }
+                }
+                DisposableEffect(Unit) {
+                    McpMode.onMoveWaiting = { runOnUiThread { if (afterConfirm == null) McpMode.nextMove()?.let(::moveAsked) } }
+                    McpMode.nextMove()?.let(::moveAsked)
+                    onDispose { McpMode.onMoveWaiting = {} }
+                }
                 /** A new file made (or not): says so and shows it. */
                 fun done(ok: Boolean, saved: Int): Boolean { say(getString(if (ok) saved else R.string.make_failed)); if (ok) reload(); return ok }
                 // Coming back to Luma (a photo taken, deleted elsewhere, access changed) shows the current state.
@@ -171,7 +193,17 @@ class MainActivity : FragmentActivity() {
                             if (ok) writer.move(items, album).let { n -> say(resources.getQuantityString(R.plurals.moved, n, n, album)) }
                         }
                     },
-                    copy = { items, album -> scope.launch { writer.copy(items, album).let { n -> say(resources.getQuantityString(R.plurals.copied_to, n, n, album)) }; reload() } },
+                    copy = { items, album ->
+                        // Items already in that album are not copied again (no duplicates).
+                        val todo = AlbumRules.toCopy(items, album, state.media)
+                        scope.launch {
+                            val n = if (todo.isEmpty()) 0 else writer.copy(todo, album)
+                            say(resources.getQuantityString(R.plurals.copied_to, n, n, album) +
+                                (items.size - todo.size).let { skip -> if (skip > 0) " " + resources.getQuantityString(R.plurals.already_there, skip, skip) else "" })
+                            reload()
+                        }
+                    },
+                    moveAlbum = { from, items, album -> moveAsked(McpMode.MoveRequest(items, album, from)) },
                     hide = { items ->
                         scope.launch {
                             val added = vault.hide(items.map { it to writer.mime(it) }) { contentResolver.openInputStream(it) }
@@ -182,14 +214,34 @@ class MainActivity : FragmentActivity() {
                         }
                     },
                     pdf = { items ->
-                        scope.launch {
-                            val pdf = writer.exportPdf(items, "Luma " + java.time.LocalDateTime.now().toString().take(16).replace(':', '-'))
-                            if (pdf == null) say(getString(R.string.pdf_failed)) else {
-                                say(getString(R.string.pdf_done))
-                                runCatching { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(pdf, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-                            }
+                        val pdf = writer.exportPdf(items, "Luma " + java.time.LocalDateTime.now().toString().take(16).replace(':', '-'))
+                        if (pdf == null) say(getString(R.string.pdf_failed)) else {
+                            say(getString(R.string.pdf_done))
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(pdf, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                         }
+                        pdf != null
                     },
+                    isMotion = { item -> !item.isVideo && withContext(Dispatchers.IO) {
+                        item.size <= 60L * 1024 * 1024 && runCatching { contentResolver.openInputStream(item.uri)?.use { app.luma.gallery.data.MotionPhoto.videoStart(it.readBytes()) != null } }.getOrNull() == true
+                    } },
+                    motionOff = { item ->
+                        // As Ajustes › Cómo guardar says: a still copy, or the original replaced after Android asks.
+                        if (albumSettings.saveMode == SaveMode.REPLACE && Build.VERSION.SDK_INT >= 30) ask(MediaStore.createWriteRequest(contentResolver, uris(listOf(item)))) { ok ->
+                            if (ok) say(getString(if (writer.still(item, replace = true)) R.string.motion_off_done else R.string.motion_none))
+                        } else scope.launch { say(getString(if (writer.still(item, replace = false)) R.string.motion_off_done else R.string.motion_none)); reload() }
+                    },
+                    readQr = { item -> withContext(Dispatchers.IO) {
+                        runCatching { app.luma.gallery.edit.Render.load(contentResolver, item.uri, 2000) }.getOrNull()?.let { b ->
+                            app.luma.gallery.data.Qr.read(app.luma.gallery.edit.Render.pixels(b), b.width, b.height)
+                        }
+                    } },
+                    openUri = { text -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, text.trim().toUri())) } },
+                    copyText = { text ->
+                        getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("QR", text))
+                        android.widget.Toast.makeText(this, R.string.copied, android.widget.Toast.LENGTH_SHORT).show()
+                    },
+                    widgetOn = { albumSettings.widget },
+                    setWidgetOn = { app.luma.gallery.widget.FeaturedWidget.setOn(this, it) },
                     openVault = { VaultLock.ask(this, { state.unlockVault() }) { say(getString(R.string.vault_needs_lock)) } },
                     unhide = { list -> scope.launch { vault.restore(list).let { n -> say(resources.getQuantityString(R.plurals.unhidden, n, n)) }; reload() } },
                     eraseHidden = { list -> scope.launch { vault.erase(list); reload() } },
@@ -212,11 +264,7 @@ class MainActivity : FragmentActivity() {
     var lockOnStop: (() -> Unit)? = null
 
     private fun share(items: List<Media>) {
-        if (items.isEmpty()) return
-        val intent = if (items.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, items[0].uri)
-            else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(items.map { it.uri }))
-        intent.type = when { items.all { it.isVideo } -> "video/*"; items.none { it.isVideo } -> "image/*"; else -> "*/*" }
-        startActivity(Intent.createChooser(intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), getString(R.string.share)))
+        Sharing.intent(items)?.let { startActivity(Intent.createChooser(it, getString(R.string.share))) }
     }
 
     /** Edit or play in another app; if the phone has none, nothing happens. */

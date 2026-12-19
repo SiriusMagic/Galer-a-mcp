@@ -32,7 +32,7 @@ import app.luma.gallery.edit.Aspect
 import app.luma.gallery.edit.ColorMath
 import app.luma.gallery.edit.Filter
 
-/** «Estudio IA»: improvements worked out on the phone from the photo itself (no internet). */
+/** «Retoque»: improvements worked out on the phone from the photo itself (no internet). */
 @Composable fun StudioPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Hint(R.string.edit_studio_hint)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -42,13 +42,16 @@ import app.luma.gallery.edit.Filter
     }
 }
 
-/** «Recortar»: the frame's shape, and turn or mirror the photo. */
+/** «Recortar»: the frame's shape; turn or mirror the photo; «Encuadre» (rule of thirds) and «Ampliar» (mirrored edges). */
 @Composable fun CropPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Chips(Aspect.entries, state.aspect, { stringResource(aspectName(it)) }) { state.chooseAspect(it) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Big(Icons.Default.RotateRight, R.string.edit_rotate, Modifier.weight(1f), !state.busy) { state.turn() }
         Big(Icons.Default.Flip, R.string.edit_flip, Modifier.weight(1f), !state.busy) { state.mirror() }
+        Big(Icons.Default.GridOn, R.string.edit_suggest, Modifier.weight(1f), !state.busy) { state.suggestFrame() }
+        Big(Icons.Default.OpenInFull, R.string.edit_expand, Modifier.weight(1f), !state.busy) { state.expand() }
     }
+    Hint(R.string.edit_crop_hint)
 }
 
 /** «Ajustes»: pick brightness, contrast, saturation or warmth, then slide. */

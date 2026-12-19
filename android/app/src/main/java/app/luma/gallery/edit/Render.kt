@@ -177,6 +177,36 @@ object Render {
         return createBitmap(src.width, src.height).apply { setPixels(filled, 0, src.width, 0, 0, src.width, src.height) }
     }
 
+    /** «Quitar objetos» asked by Arka: the [boxes] (fractions of the photo) rebuilt from their surroundings. */
+    fun fillBoxes(src: Bitmap, boxes: List<Box>): Bitmap {
+        val w = src.width; val h = src.height
+        val mask = BooleanArray(w * h)
+        boxes.forEach { b ->
+            for (y in (b.top * h).toInt() until (b.bottom * h).toInt().coerceAtMost(h)) for (x in (b.left * w).toInt() until (b.right * w).toInt().coerceAtMost(w)) mask[y * w + x] = true
+        }
+        val filled = Fill.fill(pixels(src), w, h, mask)
+        return createBitmap(w, h).apply { setPixels(filled, 0, w, 0, 0, w, h) }
+    }
+
+    /** «Ampliar»: a bigger canvas of shape [ratio] (null: 10 % more each side) whose borders mirror the photo ([Expand]). */
+    fun expand(src: Bitmap, ratio: Float?): Bitmap {
+        val m = Expand.margins(src.width, src.height, ratio)
+        val out = Expand.mirror(pixels(src), src.width, src.height, m)
+        val w = src.width + m.left + m.right
+        return createBitmap(w, src.height + m.top + m.bottom).apply { setPixels(out, 0, w, 0, 0, w, height) }
+    }
+
+    /** «Encuadre sugerido»: the best crops of shape [aspect] (null: the photo's), worked out on a small copy ([Composition]). */
+    fun suggestCrops(src: Bitmap, aspect: Float?): List<CropIdea> {
+        val k = Composition.GRID.toFloat() / maxOf(src.width, src.height)
+        val w = (src.width * k).toInt().coerceAtLeast(4); val h = (src.height * k).toInt().coerceAtLeast(4)
+        val small = src.scale(w, h)
+        val photo = src.width.toFloat() / src.height
+        // The small copy is not exactly the photo's shape: the crop's shape is kept as a share of the photo's.
+        val a = aspect?.let { it / photo * (w.toFloat() / h) }
+        return Composition.suggest(Composition.energy(Composition.luminance(pixels(small)), w, h), w, h, a)
+    }
+
     /** «HD ×2»: twice the pixels (smooth scaling) and a touch of sharpness; not AI, it does not invent detail. */
     fun upscale(src: Bitmap, maxSide: Int = 4096): Bitmap {
         val k = minOf(2f, maxSide.toFloat() / maxOf(src.width, src.height))

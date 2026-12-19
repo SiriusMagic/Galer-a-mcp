@@ -1,7 +1,7 @@
 package app.luma.gallery.edit
 
 /**
- * «Ajustes», «Filtros» and «Estudio IA › Mejorar» as colour matrices (4×5, row by row, the format Android's ColorMatrix
+ * «Ajustes», «Filtros» and «Retoque › Mejorar» as colour matrices (4×5, row by row, the format Android's ColorMatrix
  * and Compose's use: R' = a·R + b·G + c·B + d·A + e, colours 0..255). Pure, with tests.
  */
 

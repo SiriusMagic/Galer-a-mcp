@@ -9,6 +9,8 @@ import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
 import app.luma.gallery.data.Memories
 import app.luma.gallery.data.Places
+import app.luma.gallery.data.SlideAspect
+import app.luma.gallery.data.SlideTheme
 import app.luma.gallery.data.Slideshow
 import app.luma.gallery.data.Transition
 import app.luma.gallery.edit.CollageLayout
@@ -30,8 +32,9 @@ import java.time.Instant
 
 /**
  * The tools of Luma 1.0: bursts, year and album covers, album order and «Otros», places, the trash, memories,
- * filters and edits, collage, GIF, video cuts, scans, motion photos and the presentation. They only read, or make a
- * NEW file (WRITE): none moves, replaces or deletes a photo (that always waits for the person on the phone).
+ * filters and edits, collage, GIF, video cuts, scans, motion photos and the presentation. They read, make a NEW file,
+ * or (WRITE) change Luma's own album settings: covers, order and «Otros». None moves, replaces or deletes a photo here;
+ * moving waits for the person on the phone ([AlbumTools]).
  */
 object StudioTools {
     private fun arr(d: String, item: JSONObject = JSONObject().put("type", "string")) = JSONObject().put("type", "array").put("items", item).put("description", d)
@@ -61,7 +64,9 @@ object StudioTools {
         Tool("gallery_filters", "The editor's filters (for gallery_edit_apply) and the collage layouts.", false, schema()),
         Tool("gallery_edit_apply", "Saves an edited COPY of a photo next to it (the original is untouched). ops, in order: " +
             "{op:filter,name}, {op:adjust,brightness,contrast,saturation,warmth (-1..1)}, {op:rotate,turns}, {op:flip}, " +
-            "{op:crop,left,top,right,bottom (0..1)}, {op:watermark,content:stamp|date|custom,place,text}, {op:enhance}, {op:sharpen}.", true,
+            "{op:crop,left,top,right,bottom (0..1)}, {op:watermark,content:stamp|date|custom,place,text}, {op:enhance}, {op:sharpen}, " +
+            "{op:erase_mask,boxes:[{left,top,right,bottom}]} (rebuilt from the surroundings, no AI), {op:upscale} (×2, smooth scaling), " +
+            "{op:expand,ratio:'1:1'|'4:5'|'9:16'|'16:9'|'more'} (bigger canvas, borders mirrored).", true,
             schema(ID, "ops" to arr("Steps", JSONObject().put("type", "object")), required = listOf("id", "ops"))),
         Tool("gallery_collage", "Makes a new collage image (album Collages) from 2–9 photos in a layout from gallery_filters.", true,
             schema("ids" to arr("Photo ids, in order"), "layout" to str("Layout name; default the first that fits"), required = listOf("ids"))),
@@ -75,7 +80,9 @@ object StudioTools {
         Tool("gallery_motion_video", "Saves the short video kept inside a motion photo as an MP4, if it has one.", true, schema(ID, required = listOf("id"))),
         Tool("gallery_slideshow", "The presentation plan of an album or memory: photos in order, seconds each, total length.", false,
             schema("album" to str("Album id (default all)"), "memory" to str("Memory id from gallery_memories"),
-                "seconds" to JSONObject().put("type", "integer").put("minimum", Slideshow.MIN_SECONDS).put("maximum", Slideshow.MAX_SECONDS))),
+                "seconds" to JSONObject().put("type", "integer").put("minimum", Slideshow.MIN_SECONDS).put("maximum", Slideshow.MAX_SECONDS),
+                "theme" to enumOf("Default classic", SlideTheme.entries.map { it.name.lowercase() }),
+                "aspect" to enumOf("Default full (whole screen)", SlideAspect.entries.map { it.name.lowercase() }))),
     )
 
     suspend fun call(name: String, args: JSONObject, media: List<Media>, data: GalleryData): JSONObject = when (name) {
@@ -131,7 +138,7 @@ object StudioTools {
             val trash = data.trash()
             JSONObject().put("total", trash.size).put("results", JSONArray(trash.take(limit(args)).map { describe(it, data).put("days_left", Library.daysLeft(it)) }))
         }
-        "gallery_memories" -> JSONObject().put("memories", JSONArray(Memories.build(media).map { m ->
+        "gallery_memories" -> JSONObject().put("memories", JSONArray(memories(media, data).map { m ->
             JSONObject().put("id", m.id).put("kind", m.kind.name.lowercase()).put("year", m.year).put("month", m.month).put("count", m.items.size).put("cover", m.cover.key)
         }))
         "gallery_filters" -> JSONObject().put("filters", JSONArray(Filter.entries.map { it.name.lowercase() }))
@@ -172,13 +179,19 @@ object StudioTools {
         "gallery_motion_video" -> made(data.make(Making.MotionVideo(photo(media, args))), "NO_MOTION_VIDEO", "That photo has no video inside.")
         else -> { // gallery_slideshow
             val memory = args.optString("memory").takeIf { it.isNotBlank() }
-            val items = if (memory != null) Memories.build(media).firstOrNull { it.id == memory }?.items ?: throw ToolFailure("NOT_FOUND", "No memory $memory.")
+            val items = if (memory != null) memories(media, data).firstOrNull { it.id == memory }?.items ?: throw ToolFailure("NOT_FOUND", "No memory $memory.")
                 else Library.filter(media, data.favorites(), args.optString("album").takeIf { it.isNotBlank() })
-            val plan = Slideshow.plan(items, args.optInt("seconds", 3), Transition.KEN_BURNS)
+            val theme = runCatching { SlideTheme.valueOf(args.optString("theme", "classic").uppercase()) }.getOrElse { throw ToolFailure("INVALID_ARGUMENT", "theme is classic, light or film.") }
+            val aspect = runCatching { SlideAspect.valueOf(args.optString("aspect", "full").uppercase()) }.getOrElse { throw ToolFailure("INVALID_ARGUMENT", "aspect is full, wide (16:9), tall (9:16) or square (1:1).") }
+            val plan = Slideshow.plan(items, args.optInt("seconds", 3), Transition.KEN_BURNS).copy(theme = theme, aspect = aspect)
             JSONObject().put("photos", plan.items.size).put("seconds_each", plan.seconds).put("total_ms", Slideshow.totalMs(plan))
+                .put("theme", theme.name.lowercase()).put("aspect", aspect.name.lowercase())
                 .put("ids", JSONArray(plan.items.take(200).map { it.key })).put("play_on_phone", "Presentación")
         }
     }
+
+    /** The memories as the person sees them (photos taken out of one stay out). */
+    private fun memories(media: List<Media>, data: GalleryData) = Memories.without(Memories.build(media), data.albumPrefs().memoryOut)
 
     fun exif(e: ExifFacts): JSONObject = JSONObject().apply {
         e.camera?.let { put("camera", it) }
@@ -191,12 +204,12 @@ object StudioTools {
         if (e.hasLocation) put("latitude", e.latitude).put("longitude", e.longitude)
     }
 
-    private fun strings(args: JSONObject, key: String): List<String> =
+    fun strings(args: JSONObject, key: String): List<String> =
         args.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
 
-    private fun photo(media: List<Media>, args: JSONObject) = find(media, args).also { if (it.isVideo) throw ToolFailure("INVALID_ARGUMENT", "That is a video, not a photo.") }
+    fun photo(media: List<Media>, args: JSONObject) = find(media, args).also { if (it.isVideo) throw ToolFailure("INVALID_ARGUMENT", "That is a video, not a photo.") }
     private fun video(media: List<Media>, args: JSONObject) = find(media, args).also { if (!it.isVideo) throw ToolFailure("INVALID_ARGUMENT", "That is a photo, not a video.") }
 
-    private fun made(result: String?, code: String = "FAILED", message: String = "It could not be made on the phone.") =
+    fun made(result: String?, code: String = "FAILED", message: String = "It could not be made on the phone.") =
         JSONObject().put("saved", result ?: throw ToolFailure(code, message))
 }

@@ -32,12 +32,13 @@ object Library {
             "bluetooth" in f -> AlbumKind.BLUETOOTH
             f.startsWith("collage") -> AlbumKind.COLLAGES
             f.startsWith("escaneo") || f.startsWith("scan") -> AlbumKind.SCANS
+            f.startsWith("recorte") || f.startsWith("cutout") || f.startsWith("crop") || f.startsWith("sticker") -> AlbumKind.CUTOUTS
             else -> null
         }
     }
 
     /** The built-in albums that come from a folder kind, in the order they are shown. */
-    val FOLDER_KINDS = listOf(AlbumKind.RECORDINGS, AlbumKind.DOWNLOADS, AlbumKind.BLUETOOTH, AlbumKind.COLLAGES, AlbumKind.SCANS)
+    val FOLDER_KINDS = listOf(AlbumKind.RECORDINGS, AlbumKind.DOWNLOADS, AlbumKind.BLUETOOTH, AlbumKind.COLLAGES, AlbumKind.SCANS, AlbumKind.CUTOUTS)
 
     /** Built-in albums (Todas always, then Favoritas…, only those with something in them) and the folders, biggest first. */
     fun albums(media: List<Media>, favorites: Set<String>): Pair<List<Album>, List<Album>> {

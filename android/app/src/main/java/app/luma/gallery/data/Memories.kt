@@ -48,6 +48,13 @@ object Memories {
         return result.filter { it.items.isNotEmpty() }
     }
 
+    /** «Quitar de esta memoria»: [out] holds «memory id/photo key»; a memory left empty goes away. */
+    fun without(memories: List<Memory>, out: Set<String>): List<Memory> = if (out.isEmpty()) memories else
+        memories.map { m -> m.copy(items = m.items.filterNot { "${m.id}/${it.key}" in out }) }.filter { it.items.isNotEmpty() }
+
+    /** The keys [out] gets when [keys] leave memory [id]. */
+    fun remove(out: Set<String>, id: String, keys: Collection<String>): Set<String> = out + keys.map { "$id/$it" }
+
     /** 1 March, 1 June, 1 September or 1 December (winter belongs to the year it starts in). */
     fun seasonStart(d: LocalDate): LocalDate {
         val m = d.monthValue

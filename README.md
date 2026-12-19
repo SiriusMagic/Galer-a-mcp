@@ -10,8 +10,8 @@ ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, 
   eliminar, ordenar, portada y «Otros álbumes». Ráfagas, Lugares (GPS de la foto, sin internet), Memorias, Bóveda con el
   bloqueo del teléfono y Eliminado recientemente con los días que quedan.
 - **Buscar por frase** en el teléfono: «capturas del mes pasado», «videos de verano de 2023», más nombre y álbum.
-- **Editar:** recortar, ajustes, 22 filtros, dibujar, texto, mosaico, marca de agua, quitar objetos, HD ×2 y Estudio
-  IA local; guardar como copia o reemplazar el original (con confirmación de Android).
+- **Editar:** recortar, ajustes, 22 filtros, dibujar, texto, mosaico, marca de agua, quitar objetos, HD ×2 (escalado
+  y nitidez) y Retoque automático (histograma y matrices de color, sin modelos); guardar como copia o reemplazar el original (con confirmación de Android).
 - **Crear:** collage, presentación con música, escáner de documentos (imágenes o PDF), recortar video, GIF y video de
   las fotos en movimiento. Widget «Foto destacada».
 - **Herramientas para Arka (IPC firmado):** tu IA busca y crea en tus fotos sin verlas (`gallery_*`), solo a través

@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,7 +32,7 @@ import com.zirakusa.familia.ui.FamiliaMcp
  */
 @Composable fun SettingsScreen(openArka: () -> Unit,
     modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, saveMode: SaveMode? = null,
-    onSaveMode: (SaveMode?) -> Unit = {}, header: @Composable () -> Unit) {
+    onSaveMode: (SaveMode?) -> Unit = {}, widgetOn: Boolean = true, onWidget: (Boolean) -> Unit = {}, header: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
     page?.let { shown ->
         FamiliaPageScreen(shown, { page = it }, look)
@@ -48,6 +49,16 @@ import com.zirakusa.familia.ui.FamiliaMcp
                 listOf(null to R.string.save_ask, SaveMode.COPY to R.string.save_copy, SaveMode.REPLACE to R.string.save_replace).forEach { (m, label) ->
                     FilterChip(mode == m, { mode = m; onSaveMode(m) }, { Text(stringResource(label)) })
                 }
+            }
+            // The home-screen widget: off, the placed widgets say so instead of showing a photo.
+            var widget by remember { mutableStateOf(widgetOn) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp).toggleable(widget, role = androidx.compose.ui.semantics.Role.Switch) { widget = it; onWidget(it) },
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_widget))
+                    Text(stringResource(R.string.settings_widget_hint), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), fontSize = 13.sp)
+                }
+                Switch(widget, null)
             }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, mcp, ipc = true) { page = FamiliaPage.HUB }) }

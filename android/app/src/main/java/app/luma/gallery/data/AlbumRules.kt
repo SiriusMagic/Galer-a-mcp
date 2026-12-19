@@ -15,6 +15,8 @@ data class AlbumPrefs(
     val order: List<String> = emptyList(),
     val others: Set<String> = emptySet(),
     val covers: Map<String, String> = emptyMap(),
+    /** Photos taken out of a memory: «memory id/photo key» ([Memories.without]). */
+    val memoryOut: Set<String> = emptySet(),
 )
 
 /** Why a typed album name can't be used. */
@@ -71,6 +73,35 @@ object AlbumRules {
     /** «Fusionar»: every item of [sources] that is not already in [target] (they are moved there). */
     fun mergePlan(media: List<Media>, sources: Collection<String>, target: String): List<Media> =
         media.filter { it.folder in sources && it.folder != target }
+
+    /**
+     * «Copiar a»: the items not already in [album] (by folder, or a file of the same name and size already there),
+     * so copying twice makes no duplicates.
+     */
+    fun toCopy(items: List<Media>, album: String, media: List<Media>): List<Media> {
+        val there = media.filter { it.folder.equals(album, true) }.map { it.name.lowercase() to it.size }.toSet()
+        return items.filter { !it.folder.equals(album, true) && (it.name.lowercase() to it.size) !in there }
+    }
+
+    /** «Mover a»: the items not already in [album]. */
+    fun toMove(items: List<Media>, album: String): List<Media> = items.filterNot { it.folder.equals(album, true) }
+
+    /** An album renamed (or merged into [to]): its order place, «Otros» and cover follow it; [to] null forgets it. */
+    fun renamed(prefs: AlbumPrefs, from: String, to: String?): AlbumPrefs = prefs.copy(
+        order = prefs.order.mapNotNull { if (it == from) to else it }.distinct(),
+        others = prefs.others.mapNotNull { if (it == from) to else it }.toSet(),
+        covers = prefs.covers.mapNotNull { (k, v) -> if (k == from) to?.let { it to v } else k to v }.toMap())
+
+    /**
+     * Sliding the cover of [year] by [delta]: the next (or previous) photo of that year, newest first, going round.
+     * Null when the year has no photo.
+     */
+    fun nextCover(media: List<Media>, year: Int, current: String?, delta: Int, zone: ZoneId = ZoneId.systemDefault()): String? {
+        val photos = media.filter { !it.isVideo && Instant.ofEpochMilli(it.takenAt).atZone(zone).year == year }.sortedByDescending { it.takenAt }
+        if (photos.isEmpty()) return null
+        val i = photos.indexOfFirst { it.key == current }.coerceAtLeast(0)
+        return photos[Math.floorMod(i + delta, photos.size)].key
+    }
 
     /**
      * One card per year, newest first. The cover is the one picked by the person («year:2024» in [covers]), else a

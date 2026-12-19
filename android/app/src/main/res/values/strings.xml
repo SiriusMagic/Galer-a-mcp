@@ -121,7 +121,7 @@
     <string name="edit_saved">Guardada como copia en «%1$s»</string>
     <string name="edit_save_failed">No se pudo guardar la copia</string>
     <string name="edit_load_failed">No se pudo abrir la foto para editarla</string>
-    <string name="edit_studio">Estudio IA</string>
+    <string name="edit_studio">Retoque</string>
     <string name="edit_crop">Recortar</string>
     <string name="edit_adjust">Ajustes</string>
     <string name="edit_filters">Filtros</string>
@@ -323,13 +323,56 @@
         <item quantity="other">%d días</item>
     </plurals>
     <plurals name="album_delete_text">
-        <item quantity="one">Su elemento va a Eliminado recientemente; Android pregunta antes.</item>
-        <item quantity="many">Sus %d elementos van a Eliminado recientemente; Android pregunta antes.</item>
-        <item quantity="other">Sus %d elementos van a Eliminado recientemente; Android pregunta antes.</item>
+        <item quantity="one">¿Qué hacemos con su elemento? Android pregunta antes en los dos casos.</item>
+        <item quantity="many">¿Qué hacemos con sus %d elementos? Android pregunta antes en los dos casos.</item>
+        <item quantity="other">¿Qué hacemos con sus %d elementos? Android pregunta antes en los dos casos.</item>
     </plurals>
     <plurals name="name_too_long">
         <item quantity="one">Como mucho %d carácter</item>
         <item quantity="many">Como mucho %d caracteres</item>
         <item quantity="other">Como mucho %d caracteres</item>
     </plurals>
+    <string name="album_cutouts">Recortes</string>
+    <plurals name="already_there">
+        <item quantity="one">%d ya estaba allí.</item>
+        <item quantity="many">%d ya estaban allí.</item>
+        <item quantity="other">%d ya estaban allí.</item>
+    </plurals>
+    <plurals name="album_removed">
+        <item quantity="one">Álbum quitado: %d elemento sigue en Fotos.</item>
+        <item quantity="many">Álbum quitado: %d elementos siguen en Fotos.</item>
+        <item quantity="other">Álbum quitado: %d elementos siguen en Fotos.</item>
+    </plurals>
+    <string name="album_delete_keep">Quitar solo el álbum (las fotos siguen en Fotos)</string>
+    <string name="album_delete_all">Eliminar también las fotos</string>
+    <string name="memory_remove">Quitar de esta memoria</string>
+    <string name="motion_off">Quitar movimiento</string>
+    <string name="motion_off_done">Guardada sin movimiento.</string>
+    <string name="motion_edit_title">Esta foto tiene movimiento</string>
+    <string name="motion_edit_text">Al guardar la edición queda como foto fija: el vídeo corto no se conserva. Para conservarlo antes usa ⋮ › Extraer vídeo.</string>
+    <string name="settings_widget">Widget «Foto destacada»</string>
+    <string name="settings_widget_hint">Apagado, el widget de la pantalla de inicio no muestra fotos.</string>
+    <string name="widget_off">Apagado en Ajustes de Luma</string>
+    <string name="widget_no_access">Abre Luma y permite ver tus fotos</string>
+    <string name="slide_theme_classic">Clásico</string>
+    <string name="slide_theme_light">Claro</string>
+    <string name="slide_theme_film">Película</string>
+    <string name="slide_aspect_full">Pantalla</string>
+    <string name="pdf_order_hint">Mantén ≡ y arrastra (o usa ↑ ↓) para ordenar las páginas.</string>
+    <plurals name="pdf_left_out">
+        <item quantity="one">Hasta %1$d páginas: queda fuera %2$d foto.</item>
+        <item quantity="many">Hasta %1$d páginas: quedan fuera %2$d fotos.</item>
+        <item quantity="other">Hasta %1$d páginas: quedan fuera %2$d fotos.</item>
+    </plurals>
+    <string name="pdf_drag">Arrastrar</string>
+    <string name="pdf_create">Crear PDF</string>
+    <string name="edit_expand">Ampliar</string>
+    <string name="edit_suggest">Encuadre</string>
+    <string name="edit_crop_hint">Encuadre sugiere un recorte por la regla de los tercios (tócalo otra vez para el siguiente). Ampliar agranda el lienzo a la forma elegida reflejando los bordes; sin IA.</string>
+    <string name="qr_read">Leer código QR</string>
+    <string name="qr_title">Código QR</string>
+    <string name="qr_none">No se encontró ningún código QR en esta foto.</string>
+    <string name="qr_wifi">Red Wi-Fi: %s</string>
+    <string name="qr_open">Abrir</string>
+    <string name="qr_copy">Copiar</string>
 </resources>

@@ -46,7 +46,7 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
     val exif: suspend (Media) -> app.luma.gallery.data.ExifFacts? = { null },
     /** «Usar como portada del álbum» (only inside an album) and «… de <año>». */
     val albumCover: ((Media) -> Unit)? = null, val yearCover: (Media) -> Unit = {},
-    val scan: (Media) -> Unit = {}, val motion: (Media) -> Unit = {}, val slideshow: (Media) -> Unit = {})
+    val scan: (Media) -> Unit = {}, val motion: (Media) -> Unit = {}, val motionOff: (Media) -> Unit = {}, val qr: (Media) -> Unit = {}, val slideshow: (Media) -> Unit = {})
 
 /**
  * Full screen, black, swipe between items; date on top; share · heart · edit · delete · more at the bottom.
@@ -111,7 +111,11 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                             if (!item.isVideo) Item(R.string.export_pdf) { menu = false; actions.pdf(item) }
                             Item(R.string.slideshow) { menu = false; actions.slideshow(item) }
                             if (!item.isVideo) Item(R.string.scan_document) { menu = false; actions.scan(item) }
-                            if (!item.isVideo && (item.name.endsWith(".jpg", true) || item.name.endsWith(".jpeg", true))) Item(R.string.motion_extract) { menu = false; actions.motion(item) }
+                            if (!item.isVideo) Item(R.string.qr_read) { menu = false; actions.qr(item) }
+                            if (!item.isVideo && (item.name.endsWith(".jpg", true) || item.name.endsWith(".jpeg", true))) {
+                                Item(R.string.motion_extract) { menu = false; actions.motion(item) }
+                                Item(R.string.motion_off) { menu = false; actions.motionOff(item) }
+                            }
                             actions.albumCover?.let { set -> Item(R.string.use_as_album_cover) { menu = false; set(item) } }
                             val year = java.time.Instant.ofEpochMilli(item.takenAt).atZone(java.time.ZoneId.systemDefault()).year
                             DropdownMenuItem({ Text(stringResource(R.string.use_as_year_cover, year)) }, { menu = false; actions.yearCover(item) })

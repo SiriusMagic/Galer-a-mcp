@@ -104,6 +104,9 @@ class Maker(private val context: Context, private val writer: MediaWriter) {
                 } ?: p
                 EditOp.Enhance -> Render.enhance(p)
                 EditOp.Sharpen -> Render.sharpen(p)
+                is EditOp.Erase -> Render.fillBoxes(p, op.boxes)
+                EditOp.Upscale -> Render.upscale(p)
+                is EditOp.Expand -> Render.expand(p, op.ratio)
             }
         }
         writer.saveEdited(item, p)

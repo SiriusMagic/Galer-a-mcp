@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
  * Everything that writes to the phone's photos. New files (copies, PDFs, restored items) go through MediaStore, which
  * needs no permission; moving someone else's file needs Android's write confirmation first (asked by the screen).
  */
-class MediaWriter(private val context: Context) {
+class MediaWriter(private val context: Context, private val newPdf: () -> PdfSink = { AndroidPdf() }) {
     private val resolver = context.contentResolver
 
     /** Albums are folders: «Viajes» is Pictures/Viajes (or Movies/Viajes for videos). */
@@ -28,32 +28,57 @@ class MediaWriter(private val context: Context) {
         items.count { item -> runCatching { insertFrom(item.uri, item.name, mime(item), folderFor(album, item.isVideo)) }.isSuccess }
     }
 
-    /** Moves into [album] (Android already confirmed write access to [items]). */
-    suspend fun move(items: List<Media>, album: String): Int = withContext(Dispatchers.IO) {
+    /** Moves into [album] (Android already confirmed write access to [items]); null [album] takes them out of any album. */
+    suspend fun move(items: List<Media>, album: String?): Int = withContext(Dispatchers.IO) {
         items.count { item ->
             runCatching {
                 resolver.update(item.uri, ContentValues().apply {
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, folderFor(album, item.isVideo) + "/")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, (if (album == null) rootFor(item.isVideo) else folderFor(album, item.isVideo)) + "/")
                 }, null, null) > 0
             }.getOrDefault(false)
         }
     }
 
-    /** One PDF with one photo per page (A4, fitted), saved in Documents/Luma; videos are skipped. Returns its Uri. */
+    /** «Quitar solo el álbum»: where its items go, Pictures (or Movies) itself, out of any album folder. */
+    fun rootFor(video: Boolean): String = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
+
+    /**
+     * «Quitar movimiento»: the motion photo [item] without its video, as a copy («… sin movimiento.jpg» next to it)
+     * or, with [replace] (Android already confirmed), over the original. False when it has no video.
+     */
+    suspend fun still(item: Media, replace: Boolean): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = resolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return@runCatching false
+            val still = MotionPhoto.still(bytes) ?: return@runCatching false
+            if (replace) { resolver.openOutputStream(item.uri, "wt").use { requireNotNull(it).write(still) }; true }
+            else create(Library.safeName(item.name.substringBeforeLast('.')) + " sin movimiento.jpg", "image/jpeg", folderOf(item)) { it.write(still) } != null
+        }.getOrDefault(false)
+    }
+
+    /** The folder [item] is in (for copies made next to it), Pictures/Luma when it can't be read or written to. */
+    private fun folderOf(item: Media): String = runCatching {
+        resolver.query(item.uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.trimEnd('/') else null
+        }
+    }.getOrNull()?.takeIf { it.startsWith(Environment.DIRECTORY_DCIM) || it.startsWith(Environment.DIRECTORY_PICTURES) }
+        ?: (Environment.DIRECTORY_PICTURES + "/Luma")
+
+    /**
+     * One PDF with one photo per page (A4, fitted), in the given order, saved in Documents/Luma; videos are skipped and
+     * at most [PdfPages.MAX] pages. Returns its Uri.
+     */
     suspend fun exportPdf(items: List<Media>, name: String): Uri? {
-        val photos = items.filterNot { it.isVideo }.ifEmpty { return null }
+        val photos = PdfPages.pick(items).ifEmpty { return null }
         return pdf(photos.size, name) { resolver.loadThumbnail(photos[it].uri, Size(1600, 1600), null) }
     }
 
     /** One PDF of [count] pages, page i drawn from [page](i) (A4, fitted), in Documents/Luma. */
     suspend fun pdf(count: Int, name: String, page: (Int) -> Bitmap): Uri? = withContext(Dispatchers.IO) {
-        val pdf = PdfDocument()
+        val pdf = newPdf()
         try {
             for (index in 0 until count) {
                 val bitmap = page(index)
-                val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(A4_W, A4_H, index + 1).create())
-                sheet.canvas.drawBitmap(bitmap, null, fit(bitmap, A4_W - 2 * MARGIN, A4_H - 2 * MARGIN), null)
-                pdf.finishPage(sheet)
+                pdf.page(index + 1, bitmap, fit(bitmap.width, bitmap.height))
             }
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "${Library.safeName(name)}.pdf")
@@ -87,12 +112,7 @@ class MediaWriter(private val context: Context) {
      * never touched. Returns the new item's folder, or null if it could not be written.
      */
     suspend fun saveEdited(original: Media, picture: Bitmap): String? = withContext(Dispatchers.IO) {
-        val folder = runCatching {
-            resolver.query(original.uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0)?.trimEnd('/') else null
-            }
-        }.getOrNull()?.takeIf { it.startsWith(Environment.DIRECTORY_DCIM) || it.startsWith(Environment.DIRECTORY_PICTURES) }
-            ?: (Environment.DIRECTORY_PICTURES + "/Luma")
+        val folder = folderOf(original)
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, Library.editedName(original.name))
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
@@ -151,12 +171,35 @@ class MediaWriter(private val context: Context) {
 
     fun mime(item: Media): String = resolver.getType(item.uri) ?: if (item.isVideo) "video/mp4" else "image/jpeg"
 
-    private fun fit(bitmap: Bitmap, w: Int, h: Int): Rect {
-        val scale = minOf(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
-        val bw = (bitmap.width * scale).toInt(); val bh = (bitmap.height * scale).toInt()
-        val left = MARGIN + (w - bw) / 2; val top = MARGIN + (h - bh) / 2
-        return Rect(left, top, left + bw, top + bh)
-    }
+    companion object {
+        const val A4_W = 595; const val A4_H = 842; const val MARGIN = 24
 
-    private companion object { const val A4_W = 595; const val A4_H = 842; const val MARGIN = 24 }
+        /** Where a [width]×[height] photo goes on an A4 page: as big as fits inside the margins, centred (left, top, right, bottom). */
+        fun fit(width: Int, height: Int): Rect {
+            val w = A4_W - 2 * MARGIN; val h = A4_H - 2 * MARGIN
+            val scale = minOf(w.toFloat() / width, h.toFloat() / height)
+            val bw = (width * scale).toInt(); val bh = (height * scale).toInt()
+            val left = MARGIN + (w - bw) / 2; val top = MARGIN + (h - bh) / 2
+            return Rect(left, top, left + bw, top + bh)
+        }
+    }
+}
+
+/** Where the pages of a PDF go: Android's [PdfDocument] on the phone (tests give a fake: Robolectric has no PDF engine). */
+interface PdfSink {
+    /** Page [number] (from 1), A4, with [bitmap] drawn in [box]. */
+    fun page(number: Int, bitmap: Bitmap, box: Rect)
+    fun writeTo(out: java.io.OutputStream)
+    fun close()
+}
+
+class AndroidPdf : PdfSink {
+    private val doc = PdfDocument()
+    override fun page(number: Int, bitmap: Bitmap, box: Rect) {
+        val sheet = doc.startPage(PdfDocument.PageInfo.Builder(MediaWriter.A4_W, MediaWriter.A4_H, number).create())
+        sheet.canvas.drawBitmap(bitmap, null, box, null)
+        doc.finishPage(sheet)
+    }
+    override fun writeTo(out: java.io.OutputStream) = doc.writeTo(out)
+    override fun close() = doc.close()
 }

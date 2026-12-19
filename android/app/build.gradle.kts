@@ -57,6 +57,8 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.6.1")
     // Detalles and Lugares: the camera's data (EXIF) read with AndroidX's maintained reader.
     implementation("androidx.exifinterface:exifinterface:1.4.2")
+    // Reading QR codes in photos, on the phone (Apache 2.0, pure Java, no network).
+    implementation("com.google.zxing:core:3.5.4")
     // Bóveda: the phone's own lock (fingerprint, face, PIN…).
     implementation("androidx.biometric:biometric:1.1.0")
     testImplementation("junit:junit:4.13.2")

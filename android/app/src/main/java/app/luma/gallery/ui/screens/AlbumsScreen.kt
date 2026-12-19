@@ -96,5 +96,6 @@ class AlbumLink(val icon: androidx.compose.ui.graphics.vector.ImageVector, val t
     AlbumKind.BLUETOOTH -> stringResource(R.string.album_bluetooth)
     AlbumKind.COLLAGES -> stringResource(R.string.album_collages)
     AlbumKind.SCANS -> stringResource(R.string.album_scans)
+    AlbumKind.CUTOUTS -> stringResource(R.string.album_cutouts)
     AlbumKind.FOLDER -> album.name
 }

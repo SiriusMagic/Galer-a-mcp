@@ -97,15 +97,25 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
 
     fun undo() { history.lastOrNull()?.let { picture = it; history = history.dropLast(1); mark = mark.coerceAtMost(history.size) } }
 
-    // Estudio IA and the buttons of «Recortar» change the picture at once (✕ still takes them back).
+    // Retoque and the buttons of «Recortar» change the picture at once (✕ still takes them back).
     fun enhance() = change { Render.enhance(it) }
     fun sharpen() = change { Render.sharpen(it) }
     fun turn() = change { Render.crop(it, Box.FULL, 1, false) }.also { frame = Box.FULL; aspect = Aspect.FREE }
     fun mirror() = change { Render.crop(it, Box.FULL, 0, true) }
     /** «HD ×2»: twice the pixels, smoothly, with a touch of sharpness. */
     fun upscale() = change { Render.upscale(it) }
+    /** «Ampliar»: a bigger canvas of the chosen shape (free: 10 % more each side), borders mirrored. */
+    fun expand() { val r = aspect.ratio; change { Render.expand(it, r) }.also { frame = Box.FULL } }
+    private var ideas: List<app.luma.gallery.edit.CropIdea> = emptyList()
+    private var idea = 0
+    /** «Encuadre»: the frame jumps to the best crop by the rule of thirds; tapping again shows the next one. */
+    fun suggestFrame() {
+        val p = picture ?: return
+        if (ideas.isEmpty() || idea >= ideas.size) { ideas = Render.suggestCrops(p, aspect.ratio); idea = 0 }
+        ideas.getOrNull(idea)?.let { frame = it.box; idea++ }
+    }
 
-    fun chooseAspect(next: Aspect) { aspect = next; picture?.let { frame = EditRules.frame(next, it.width, it.height) } }
+    fun chooseAspect(next: Aspect) { aspect = next; ideas = emptyList(); picture?.let { frame = EditRules.frame(next, it.width, it.height) } }
     fun dragCorner(corner: Int, p: Pt) { if (aspect == Aspect.FREE) frame = EditRules.dragCorner(frame, corner, p) }
     fun moveFrame(dx: Float, dy: Float) { frame = EditRules.moveFrame(frame, dx, dy) }
 

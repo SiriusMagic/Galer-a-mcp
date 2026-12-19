@@ -50,13 +50,16 @@ import app.luma.gallery.ui.screens.*
             others = if (folder) ({ state.updateAlbums { AlbumRules.setOthers(it, a.id, a.id !in it.others) } }) else null,
             inOthers = a.id in state.albumPrefs.others,
             merge = if (folder && main.size + others.size > 1) ({ merging = a }) else null,
-            delete = if (folder && actions.trash != null) ({ deleting = a }) else null,
+            delete = if (folder) ({ deleting = a }) else null,
             slideshow = { state.slideshow = items(a) }), onDismiss = { menu = null })
     }
     renaming?.let { a ->
-        RenameDialog(a, (main + others).map { it.name }, { renaming = null }) { name -> renaming = null; actions.move(items(a), name) }
+        RenameDialog(a, (main + others).map { it.name }, { renaming = null }) { name -> renaming = null; actions.moveAlbum(a.id, items(a), name) }
     }
-    merging?.let { a -> MergeDialog(a, main + others, { merging = null }) { t -> merging = null; actions.move(AlbumRules.mergePlan(state.media, listOf(a.id), t.id), t.name) } }
-    deleting?.let { a -> DeleteAlbumDialog(a, { deleting = null }) { deleting = null; actions.trash?.invoke(items(a)) } }
+    merging?.let { a -> MergeDialog(a, main + others, { merging = null }) { t -> merging = null; actions.moveAlbum(a.id, AlbumRules.mergePlan(state.media, listOf(a.id), t.id), t.name) } }
+    deleting?.let { a ->
+        DeleteAlbumDialog(a, { deleting = null }, onKeepPhotos = { deleting = null; actions.moveAlbum(a.id, items(a), null) },
+            onDelete = actions.trash?.let { trash -> { deleting = null; trash(items(a)) } })
+    }
     if (sorting) SortDialog(state.albumPrefs, main, { p -> state.updateAlbums { p } }) { sorting = false }
 }

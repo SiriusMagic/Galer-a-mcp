@@ -84,12 +84,20 @@ class AlbumMenuActions(val resetCover: (() -> Unit)?, val rename: (() -> Unit)?,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
-/** «Eliminar álbum»: its items go to the trash (Android asks again). */
-@Composable fun DeleteAlbumDialog(album: Album, onDismiss: () -> Unit, onDelete: () -> Unit) {
+/**
+ * «Eliminar álbum»: «Quitar solo el álbum» keeps the photos in Fotos (out of any album), or «Eliminar también las
+ * fotos» sends them to the trash ([onDelete] is null before Android 11). Android asks again either way.
+ */
+@Composable fun DeleteAlbumDialog(album: Album, onDismiss: () -> Unit, onKeepPhotos: () -> Unit, onDelete: (() -> Unit)?) {
     AlertDialog(onDismiss, title = { Text(stringResource(R.string.album_delete)) },
-        text = { Text(pluralStringResource(R.plurals.album_delete_text, album.count, album.count)) },
-        confirmButton = { TextButton(onDelete) { Text(stringResource(R.string.delete)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } })
+        text = {
+            Column {
+                Text(pluralStringResource(R.plurals.album_delete_text, album.count, album.count))
+                TextButton(onKeepPhotos, Modifier.fillMaxWidth()) { Text(stringResource(R.string.album_delete_keep)) }
+                onDelete?.let { TextButton(it, Modifier.fillMaxWidth()) { Text(stringResource(R.string.album_delete_all), color = MaterialTheme.colorScheme.error) } }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } })
 }
 
 /** «Ordenar álbumes»: by count, name, newest, oldest or by hand (↑ ↓). */

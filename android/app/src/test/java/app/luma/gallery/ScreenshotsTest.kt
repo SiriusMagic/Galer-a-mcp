@@ -136,7 +136,7 @@ class ScreenshotsTest {
         val e = app.luma.gallery.ui.edit.EditorState(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), kotlinx.coroutines.Dispatchers.Unconfined)
         e.start(photo)
         compose.setContent { LumaTheme(dark = true) { app.luma.gallery.ui.edit.EditorScreen(e, {}) { _, _ -> true } } }
-        compose.onNodeWithText("Estudio IA").assertExists()
+        compose.onNodeWithText("Retoque").assertExists()
         compose.onNodeWithText("Mosaico").assertExists()
         compose.waitForIdle(); onView(isRoot()).captureRoboImage("build/screenshots/luma-edit.png")
         compose.onNodeWithText("Dibujar").performClick()

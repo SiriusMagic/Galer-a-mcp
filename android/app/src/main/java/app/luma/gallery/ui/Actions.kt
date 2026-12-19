@@ -22,9 +22,15 @@ class GalleryActions(
     val openWith: (Media) -> Unit = {},
     val move: (List<Media>, String) -> Unit = { _, _ -> },
     val copy: (List<Media>, String) -> Unit = { _, _ -> },
+    /**
+     * Renombrar, Fusionar and «Quitar solo el álbum»: the items of album [String] move to another (null: out of any
+     * album) after Android asks; the album's cover, order and «Otros» follow.
+     */
+    val moveAlbum: (String, List<Media>, String?) -> Unit = { _, _, _ -> },
     /** Into the vault (Android asks before deleting the originals). */
     val hide: (List<Media>) -> Unit = {},
-    val pdf: (List<Media>) -> Unit = {},
+    /** «Crear PDF» with the pages in order (true when made). */
+    val pdf: suspend (List<Media>) -> Boolean = { false },
     /** Asks for the phone's lock, then opens the vault. */
     val openVault: () -> Unit = {},
     val unhide: (List<app.luma.gallery.data.Hidden>) -> Unit = {},
@@ -43,6 +49,17 @@ class GalleryActions(
     val trim: suspend (Media, Long, Long) -> Boolean = { _, _, _ -> false },
     val gif: suspend (Media, Long, Long) -> Boolean = { _, _, _ -> false },
     val motionVideo: (Media) -> Unit = {},
+    /** Whether a photo keeps a video inside (motion photo): editing it saves a still. */
+    val isMotion: suspend (Media) -> Boolean = { false },
+    /** «Quitar movimiento»: a still copy, or the original replaced (as Ajustes › Cómo guardar says; Android asks). */
+    val motionOff: (Media) -> Unit = {},
+    /** «Leer código QR»: its text, or null when the photo has none. Opening and copying what it says. */
+    val readQr: suspend (Media) -> String? = { null },
+    val openUri: (String) -> Unit = {},
+    val copyText: (String) -> Unit = {},
+    /** Ajustes › «Widget Foto destacada». */
+    val widgetOn: () -> Boolean = { true },
+    val setWidgetOn: (Boolean) -> Unit = {},
     /** Modo MCP: opens Arka, where it is turned on. */
     val openArka: () -> Unit = {},
 )

@@ -55,8 +55,9 @@ class OrganizeMoreTest {
         val col = m(4, "c.jpg", "Collages", at(day))
         val scan = m(5, "s.jpg", "Escaneos", at(day))
         val trip = m(6, "t.jpg", "Viajes", at(day))
-        val (pinned, more) = Library.albums(listOf(rec, dl, bt, col, scan, trip), emptySet())
-        assertEquals(listOf(AlbumKind.ALL, AlbumKind.VIDEOS, AlbumKind.RECORDINGS, AlbumKind.DOWNLOADS, AlbumKind.BLUETOOTH, AlbumKind.COLLAGES, AlbumKind.SCANS),
+        val cut = m(7, "x.png", "Recortes", at(day))
+        val (pinned, more) = Library.albums(listOf(rec, dl, bt, col, scan, trip, cut), emptySet())
+        assertEquals(listOf(AlbumKind.ALL, AlbumKind.VIDEOS, AlbumKind.RECORDINGS, AlbumKind.DOWNLOADS, AlbumKind.BLUETOOTH, AlbumKind.COLLAGES, AlbumKind.SCANS, AlbumKind.CUTOUTS),
             pinned.map { it.kind })
         assertEquals(listOf("Viajes"), more.map { it.name })
         assertEquals(listOf(dl), Library.filter(listOf(rec, dl, trip), emptySet(), Library.builtIn(AlbumKind.DOWNLOADS)))

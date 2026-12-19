@@ -32,6 +32,18 @@ interface GalleryData {
     fun places(): Map<String, Pair<Double, Double>?> = emptyMap()
     /** Makes a new file (never touches the original); returns its name or folder, null if it failed. */
     suspend fun make(what: Making): String? = null
+    /**
+     * Moves [items] into [album] (null: out of any album, into Pictures / Movies) once the person confirms on the
+     * phone (Android's write request); [from] is the album renamed, merged or removed, so its settings follow.
+     * Returns how many wait for that confirmation.
+     */
+    fun askMove(items: List<Media>, album: String?, from: String? = null): Int = 0
+    /** Copies [items] into [album] (new files; the originals stay). Returns how many were copied. */
+    suspend fun copy(items: List<Media>, album: String): Int = 0
+    /** «Encuadre sugerido» of a photo (box, score), best first. */
+    /** The text of a QR code in a photo, null when it has none. */
+    suspend fun readQr(item: Media): String? = null
+    suspend fun cropIdeas(item: Media, ratio: Float?): List<Pair<app.luma.gallery.edit.Box, Float>> = emptyList()
 }
 
 /** A new file an AI asked for. */
@@ -42,6 +54,9 @@ sealed class Making {
     data class Scan(val items: List<Media>, val mode: ScanMode, val pdf: Boolean) : Making()
     data class Edit(val item: Media, val ops: List<EditOp>) : Making()
     data class MotionVideo(val item: Media) : Making()
+    data class Pdf(val items: List<Media>) : Making()
+    /** A copy of a motion photo without its video. */
+    data class Still(val item: Media) : Making()
 }
 
 /** An expected failure the AI can read (structuredContent.error.code), never a crash. */
@@ -49,7 +64,7 @@ class ToolFailure(val code: String, message: String) : Exception(message)
 
 /**
  * Luma's MCP tools. The AI gets what is known about each photo (date, album, name, favorite), never the picture itself.
- * Only gallery_favorite changes anything, and only with a WRITE token.
+ * Tools that change something need a WRITE token; moving files also waits for the person on the phone.
  */
 object GalleryTools {
     class Tool(val name: String, val description: String, val write: Boolean, val schema: JSONObject)
@@ -86,7 +101,7 @@ object GalleryTools {
             schema("id" to str("Photo id"), "favorite" to JSONObject().put("type", "boolean"), required = listOf("id", "favorite"))),
     )
 
-    val all: List<Tool> get() = base + StudioTools.all
+    val all: List<Tool> get() = base + StudioTools.all + AlbumTools.all
 
     fun available(access: Access) = all.filter { !it.write || access == Access.WRITE }
 
@@ -95,6 +110,7 @@ object GalleryTools {
         if (tool.write && access != Access.WRITE) throw ToolFailure("READ_ONLY", "This token is read-only.")
         val media = data.media()
         if (StudioTools.all.any { it.name == name }) return StudioTools.call(name, args, media, data)
+        if (AlbumTools.all.any { it.name == name }) return AlbumTools.call(name, args, media, data)
         return when (name) {
             "gallery_search" -> {
                 val query = args.optString("query").trim().take(200).ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "query is required.") }
