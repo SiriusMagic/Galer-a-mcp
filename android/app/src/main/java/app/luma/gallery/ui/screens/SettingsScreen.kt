@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import app.luma.gallery.data.SaveMode
 import com.zirakusa.familia.ui.FamiliaPage
 import com.zirakusa.familia.ui.FamiliaPageScreen
 import com.zirakusa.familia.ui.FamiliaSettingsRows
@@ -28,7 +30,8 @@ import com.zirakusa.familia.ui.FamiliaMcp
  * ([look]), Pantalla inmersiva, Idioma, Modo MCP (opens Arka), Opiniones y sugerencias and Sobre Galería.
  */
 @Composable fun SettingsScreen(openArka: () -> Unit,
-    modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, header: @Composable () -> Unit) {
+    modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, saveMode: SaveMode? = null,
+    onSaveMode: (SaveMode?) -> Unit = {}, header: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
     page?.let { shown ->
         FamiliaPageScreen(shown, { page = it }, look)
@@ -37,6 +40,16 @@ import com.zirakusa.familia.ui.FamiliaMcp
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 40.dp)) {
         header()
         val mcp = stringResource(if (HubIpc.enabled) com.zirakusa.familia.R.string.familia_hub_status_on else R.string.mcp_status_off)
+        // «Galería»: how an edit is saved (ask, a new copy, or the original replaced after Android asks).
+        var mode by remember { mutableStateOf(saveMode) }
+        Group(stringResource(R.string.settings_gallery)) {
+            Text(stringResource(R.string.settings_save_mode), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(null to R.string.save_ask, SaveMode.COPY to R.string.save_copy, SaveMode.REPLACE to R.string.save_replace).forEach { (m, label) ->
+                    FilterChip(mode == m, { mode = m; onSaveMode(m) }, { Text(stringResource(label)) })
+                }
+            }
+        }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { FamiliaSettingsRows({ page = it }, FamiliaMcp(HubIpc.enabled, mcp, ipc = true) { page = FamiliaPage.HUB }) }
     }
 }

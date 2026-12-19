@@ -47,6 +47,9 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
     // «Recortar»
     var frame by mutableStateOf(Box.FULL); private set
     var aspect by mutableStateOf(Aspect.FREE); private set
+    // «Marca de agua»: what it says and where; [takenAt] is when the photo was taken (for the date).
+    var watermark by mutableStateOf(app.luma.gallery.edit.Mark())
+    var takenAt = 0L; private set
     // «Texto»
     var texts by mutableStateOf(emptyList<TextItem>()); private set
     var moving by mutableStateOf<Int?>(null); private set
@@ -57,12 +60,15 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
         Tool.ADJUST -> ColorMath.adjust(adjust); Tool.FILTERS -> ColorMath.filter(filter); else -> null
     }
 
-    fun start(first: Bitmap) { picture = first; history = emptyList(); tool = null }
+    fun start(first: Bitmap, taken: Long = 0L) { picture = first; history = emptyList(); tool = null; takenAt = taken }
+
+    /** The watermark's words for this photo (null: nothing to write yet). */
+    val markWords: String? get() = app.luma.gallery.edit.Watermarks.words(watermark, takenAt)
 
     fun open(next: Tool) {
         tool = next; mark = history.size
         strokes = emptyList(); texts = emptyList(); adjust = Adjust(); filter = Filter.NONE; frame = Box.FULL; aspect = Aspect.FREE
-        if (next == Tool.MOSAIC) size = EditRules.START_SIZE
+        if (next == Tool.MOSAIC || next == Tool.ERASE) size = EditRules.START_SIZE
         if (next == Tool.DRAW && brush == Brush.ERASER) brush = Brush.PEN
     }
 
@@ -82,6 +88,8 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
             Tool.TEXT -> if (words.isNotEmpty()) change { Render.on(base) { c, w, h -> Render.texts(c, words, w, h) } }
             Tool.ADJUST, Tool.FILTERS -> if (!adjust.untouched || filter != Filter.NONE) change { Render.colors(base, m) }
             Tool.CROP -> if (box != Box.FULL) change { Render.crop(base, box, 0, false) }
+            Tool.WATERMARK -> markWords?.let { words -> val m = watermark; change { Render.on(base) { c, w, h -> Render.watermark(c, m, words, w, h) } } }
+            Tool.ERASE -> if (drawn.isNotEmpty()) change { Render.fill(base, drawn) }
             Tool.STUDIO, null -> Unit
         }
         tool = null
@@ -94,6 +102,8 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
     fun sharpen() = change { Render.sharpen(it) }
     fun turn() = change { Render.crop(it, Box.FULL, 1, false) }.also { frame = Box.FULL; aspect = Aspect.FREE }
     fun mirror() = change { Render.crop(it, Box.FULL, 0, true) }
+    /** «HD ×2»: twice the pixels, smoothly, with a touch of sharpness. */
+    fun upscale() = change { Render.upscale(it) }
 
     fun chooseAspect(next: Aspect) { aspect = next; picture?.let { frame = EditRules.frame(next, it.width, it.height) } }
     fun dragCorner(corner: Int, p: Pt) { if (aspect == Aspect.FREE) frame = EditRules.dragCorner(frame, corner, p) }
@@ -105,7 +115,7 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
     fun down(p: Pt) {
         when (tool) {
             Tool.DRAW -> strokes = strokes + Stroke(brush, EditRules.COLORS[color], EditRules.SIZES[size], listOf(p))
-            Tool.MOSAIC -> strokes = strokes + Stroke(Brush.PEN, 0, EditRules.SIZES[size], listOf(p))
+            Tool.MOSAIC, Tool.ERASE -> strokes = strokes + Stroke(Brush.PEN, 0x99FF3B30, EditRules.SIZES[size] * if (tool == Tool.ERASE) 3 else 1, listOf(p))
             Tool.TEXT -> moving = texts.indices.minByOrNull { dist(texts[it].at, p) }?.takeIf { dist(texts[it].at, p) < 0.12f }
             else -> Unit
         }
@@ -115,7 +125,7 @@ class EditorState(private val scope: CoroutineScope, private val work: kotlinx.c
         val last = strokes.lastOrNull()
         when {
             tool == Tool.TEXT -> moving?.let { i -> texts = texts.toMutableList().also { it[i] = it[i].copy(at = p) } }
-            last == null || (tool != Tool.DRAW && tool != Tool.MOSAIC) -> Unit
+            last == null || (tool != Tool.DRAW && tool != Tool.MOSAIC && tool != Tool.ERASE) -> Unit
             last.brush == Brush.ERASER -> {
                 val path = EditRules.addPoint(last.points, p)
                 strokes = EditRules.erase(strokes.dropLast(1), path, last.size * 2) + last.copy(points = path)

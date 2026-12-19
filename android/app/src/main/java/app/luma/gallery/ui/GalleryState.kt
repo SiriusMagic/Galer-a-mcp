@@ -9,12 +9,22 @@ import app.luma.gallery.data.Memories
 import app.luma.gallery.data.Memory
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
-import app.luma.gallery.index.ContentSearch
+import app.luma.gallery.data.AlbumPrefs
+import app.luma.gallery.data.AlbumRules
+import app.luma.gallery.data.Burst
+import app.luma.gallery.data.Bursts
+import app.luma.gallery.data.Place
+import app.luma.gallery.data.Places
+import app.luma.gallery.data.YearCover
+import app.luma.gallery.index.Phrase
 
-enum class Page { PHOTOS, ALBUMS, MEMORIES, SEARCH, TRASH, VAULT, SETTINGS }
+/** BURSTS, PLACES and OTHERS hang from Álbumes. */
+enum class Page { PHOTOS, ALBUMS, MEMORIES, SEARCH, TRASH, VAULT, SETTINGS, BURSTS, PLACES, OTHERS }
 
 /** The one owner of what the screens show; screens read it and call its actions. */
-class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorites: (Set<String>) -> Unit = {}) {
+class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorites: (Set<String>) -> Unit = {},
+    albumPrefs: AlbumPrefs = AlbumPrefs(), private val saveAlbumPrefs: (AlbumPrefs) -> Unit = {},
+    keptBursts: Set<String> = emptySet(), private val saveKept: (Set<String>) -> Unit = {}) {
     var media by mutableStateOf(emptyList<Media>()); private set
     var trash by mutableStateOf(emptyList<Media>()); private set
     var loaded by mutableStateOf(false); private set
@@ -35,6 +45,18 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     var target by mutableStateOf<String?>(null); private set
     /** Pinch level of the Fotos grid. */
     var zoom by mutableStateOf(app.luma.gallery.data.Zoom.DAY)
+    /** Order, «Otros» and covers of the albums; bursts kept whole; GPS found so far (Lugares). */
+    var albumPrefs by mutableStateOf(albumPrefs); private set
+    var keptBursts by mutableStateOf(keptBursts); private set
+    var places by mutableStateOf<Map<String, Pair<Double, Double>?>>(emptyMap())
+    /** The burst or place open (Álbumes › Ráfagas / Lugares). */
+    var burst by mutableStateOf<String?>(null); private set
+    var place by mutableStateOf<String?>(null); private set
+    /** Full-screen tools over everything: presentation, collage, scanner and video trim / GIF. */
+    var slideshow by mutableStateOf<List<Media>?>(null)
+    var collage by mutableStateOf<List<Media>?>(null)
+    var scanning by mutableStateOf<List<Media>?>(null)
+    var trimming by mutableStateOf<Media?>(null)
     /** Keys picked with a long press; selection mode while not empty. */
     var selected by mutableStateOf(emptySet<String>()); private set
 
@@ -59,11 +81,25 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     fun finishNewAlbum() { target = null; selected = emptySet() }
 
     val albums: Pair<List<Album>, List<Album>> get() = Library.albums(media, favorites)
-    /** Search by file name or album. */
-    val hits: List<ContentSearch.Hit> get() = ContentSearch.search(query, media)
+    /** Built-in albums, the folders in the chosen order and the ones in «Otros» (covers as picked). */
+    val arranged: Triple<List<Album>, List<Album>, List<Album>> get() = albums.let { (p, m) -> AlbumRules.arrange(p, m, media, albumPrefs) }
+    val bursts: List<Burst> get() = Bursts.find(media, keptBursts)
+    val placeList: List<Place> get() = Places.group(media, places.mapNotNull { (k, v) -> v?.let { k to it } }.toMap())
+    val years: List<YearCover> get() = AlbumRules.years(media, favorites, albumPrefs.covers)
+    /** Search with a phrase («videos de marzo», «favoritas del verano pasado») or by name / album. */
+    val hits: List<Media> get() = Phrase.search(query, media, favorites)
+
+    fun updateAlbums(change: (AlbumPrefs) -> AlbumPrefs) { albumPrefs = change(albumPrefs); saveAlbumPrefs(albumPrefs) }
+    /** An AI changed them (Modo MCP). */
+    fun showAlbumPrefs(prefs: AlbumPrefs) { albumPrefs = prefs }
+    /** «Conservar todas»: the burst leaves the list. */
+    fun keepBurst(id: String) { keptBursts = keptBursts + id; saveKept(keptBursts); burst = null }
+    fun openBurst(id: String?) { burst = id; selected = emptySet() }
+    fun openPlace(id: String?) { place = id; selected = emptySet() }
     /** What the grid shows on Fotos (or inside an album) and in the trash. */
     val visible: List<Media> get() = when (page) {
-        Page.SEARCH -> hits.map { it.media }
+        Page.SEARCH -> hits
+        Page.PLACES -> placeList.firstOrNull { it.id == place }?.items.orEmpty()
         Page.TRASH -> trash
         Page.MEMORIES -> memories.firstOrNull { it.id == memory }?.items.orEmpty()
         else -> Library.filter(media, favorites, album)
@@ -88,7 +124,7 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
 
     fun go(to: Page) {
         if (page == Page.VAULT && to != Page.VAULT) { vaultOpen = false; vaultPicked = emptySet() }
-        page = to; album = null; memory = null; selected = emptySet(); target = null
+        page = to; album = null; memory = null; selected = emptySet(); target = null; burst = null; place = null
     }
     fun openAlbum(id: String) { album = id; page = Page.PHOTOS; selected = emptySet() }
     /** Back: closes the viewer, the selection, the album, then returns to Fotos. False when there is nothing to close. */
@@ -98,6 +134,9 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
         vaultPicked.isNotEmpty() -> { vaultPicked = emptySet(); true }
         target != null -> { target = null; page = Page.ALBUMS; true }
         memory != null -> { memory = null; true }
+        burst != null -> { burst = null; true }
+        place != null -> { place = null; true }
+        page == Page.BURSTS || page == Page.PLACES || page == Page.OTHERS -> { page = Page.ALBUMS; true }
         page == Page.VAULT -> { lockVault(); true }
         album != null -> { album = null; page = Page.ALBUMS; true }
         page == Page.TRASH -> { page = Page.ALBUMS; true }

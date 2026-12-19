@@ -203,11 +203,9 @@
     <string name="album_merge">Fusionar con…</string>
     <string name="album_delete">Eliminar álbum</string>
     <string name="album_cover_reset">Portada automática</string>
-    <string name="album_delete_text">Sus %1$d elementos van a Eliminado recientemente; Android pregunta antes.</string>
     <string name="album_merge_text">Los elementos de «%1$s» se mueven al álbum que elijas (Android pregunta antes).</string>
     <string name="album_rename_text">Sus fotos y videos pasan a una carpeta con el nuevo nombre (Android pregunta antes).</string>
     <string name="name_empty">Escribe un nombre</string>
-    <string name="name_too_long">Como mucho %1$d caracteres</string>
     <string name="name_duplicate">Ya hay un álbum con ese nombre</string>
     <string name="others_albums">Otros álbumes</string>
     <string name="others_hint">Álbumes que sacaste de la lista principal. Siguen en el teléfono.</string>
@@ -222,7 +220,6 @@
     <string name="done">Listo</string>
     <string name="use_as_album_cover">Usar como portada del álbum</string>
     <string name="use_as_year_cover">Usar como portada de %1$d</string>
-    <string name="cover_set">Portada cambiada</string>
     <string name="bursts">Ráfagas</string>
     <string name="bursts_empty_title">Sin ráfagas</string>
     <string name="bursts_empty">Cuando dispares varias fotos seguidas aparecerán aquí.</string>
@@ -316,7 +313,6 @@
     <string name="slide_music">Música</string>
     <string name="slide_music_off">Sin música</string>
     <string name="pause">Pausa</string>
-    <string name="working">Trabajando…</string>
     <string name="widget_name">Foto destacada</string>
     <string name="widget_desc">Una foto tuya cada día, sin internet.</string>
     <string name="widget_empty">Abre Luma para ver tus fotos</string>
@@ -325,5 +321,15 @@
         <item quantity="one">%d día</item>
         <item quantity="many">%d días</item>
         <item quantity="other">%d días</item>
+    </plurals>
+    <plurals name="album_delete_text">
+        <item quantity="one">Su elemento va a Eliminado recientemente; Android pregunta antes.</item>
+        <item quantity="many">Sus %d elementos van a Eliminado recientemente; Android pregunta antes.</item>
+        <item quantity="other">Sus %d elementos van a Eliminado recientemente; Android pregunta antes.</item>
+    </plurals>
+    <plurals name="name_too_long">
+        <item quantity="one">Como mucho %d carácter</item>
+        <item quantity="many">Como mucho %d caracteres</item>
+        <item quantity="other">Como mucho %d caracteres</item>
     </plurals>
 </resources>

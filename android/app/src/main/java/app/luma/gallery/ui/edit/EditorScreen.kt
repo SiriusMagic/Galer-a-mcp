@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.luma.gallery.R
+import app.luma.gallery.data.SaveMode
 import app.luma.gallery.edit.Tool
 import kotlinx.coroutines.launch
 
@@ -39,9 +40,13 @@ object EditColors {
  * «Editar»: the photo in the middle; at the bottom the sections (Estudio IA, Recortar, Ajustes, Filtros, Dibujar,
  * Mosaico, Texto), or the open section with ✕ and ✓. [save] writes a copy and says whether it worked.
  */
-@Composable fun EditorScreen(state: EditorState, onClose: () -> Unit, save: suspend (Bitmap) -> Boolean) {
+@Composable fun EditorScreen(state: EditorState, onClose: () -> Unit, saveMode: SaveMode? = SaveMode.COPY,
+    rememberMode: (SaveMode) -> Unit = {}, save: suspend (Bitmap, SaveMode) -> Boolean) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }
+    fun go(mode: SaveMode) { state.picture?.let { p -> saving = true; scope.launch { if (save(p, mode)) onClose(); saving = false } } }
+    if (asking) SaveDialog({ asking = false }) { mode, keep -> asking = false; if (keep) rememberMode(mode); go(mode) }
     BackHandler { if (state.tool != null) state.cancel() else onClose() }
     Column(Modifier.fillMaxSize().background(EditColors.Back).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -51,7 +56,7 @@ object EditColors {
                 Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.edit_undo), tint = Color.White)
             }
             val canSave = state.tool == null && state.changed && !state.busy && !saving
-            IconButton({ state.picture?.let { p -> saving = true; scope.launch { if (save(p)) onClose(); saving = false } } }, enabled = canSave) {
+            IconButton({ if (saveMode == null) asking = true else go(saveMode) }, enabled = canSave) {
                 Icon(Icons.Default.Save, stringResource(R.string.edit_save), tint = if (canSave) Color.White else EditColors.Muted)
             }
         }
@@ -82,6 +87,8 @@ object EditColors {
     Tool.DRAW -> DrawPanel(state)
     Tool.MOSAIC -> MosaicPanel(state)
     Tool.TEXT -> TextPanel(state)
+    Tool.WATERMARK -> WatermarkPanel(state)
+    Tool.ERASE -> ErasePanel(state)
 }
 
 /** The sections, side by side (they scroll on narrow phones). */
@@ -102,10 +109,25 @@ object EditColors {
 fun label(tool: Tool) = when (tool) {
     Tool.STUDIO -> R.string.edit_studio; Tool.CROP -> R.string.edit_crop; Tool.ADJUST -> R.string.edit_adjust
     Tool.FILTERS -> R.string.edit_filters; Tool.DRAW -> R.string.edit_draw; Tool.MOSAIC -> R.string.edit_mosaic; Tool.TEXT -> R.string.edit_text
+    Tool.WATERMARK -> R.string.edit_watermark; Tool.ERASE -> R.string.edit_erase
 }
 
 private fun icon(tool: Tool): ImageVector = when (tool) {
     Tool.STUDIO -> Icons.Default.AutoAwesome; Tool.CROP -> Icons.Default.Crop; Tool.ADJUST -> Icons.Default.Tune
     Tool.FILTERS -> Icons.Default.Gradient; Tool.DRAW -> Icons.Default.Gesture; Tool.MOSAIC -> Icons.Default.GridOn
-    Tool.TEXT -> Icons.Default.TextFields
+    Tool.TEXT -> Icons.Default.TextFields; Tool.WATERMARK -> Icons.Default.BrandingWatermark; Tool.ERASE -> Icons.Default.AutoFixOff
+}
+
+/** «¿Cómo guardar?»: a new copy or the original replaced (Android asks), and «Recordar mi elección». */
+@Composable private fun SaveDialog(onDismiss: () -> Unit, onPick: (SaveMode, Boolean) -> Unit) {
+    var keep by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(onDismiss, title = { Text(stringResource(R.string.save_how_title)) },
+        text = {
+            Row(Modifier.clickable { keep = !keep }, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(keep, { keep = it })
+                Text(stringResource(R.string.save_remember))
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton({ onPick(SaveMode.COPY, keep) }) { Text(stringResource(R.string.save_copy)) } },
+        dismissButton = { androidx.compose.material3.TextButton({ onPick(SaveMode.REPLACE, keep) }) { Text(stringResource(R.string.save_replace)) } })
 }

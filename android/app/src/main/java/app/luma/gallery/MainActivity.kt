@@ -12,7 +12,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import app.luma.gallery.data.AlbumSettings
 import app.luma.gallery.data.Appearance
+import app.luma.gallery.data.ExifReader
+import app.luma.gallery.data.Maker
+import app.luma.gallery.data.PlaceIndex
+import app.luma.gallery.data.SaveMode
 import app.luma.gallery.data.Favorites
 import app.luma.gallery.ui.theme.ThemeMode
 import app.luma.gallery.data.Media
@@ -46,6 +51,9 @@ class MainActivity : FragmentActivity() {
         val source = MediaStoreSource(this)
         val writer = MediaWriter(this)
         val vault = Vault(this, writer)
+        val albumSettings = AlbumSettings(this)
+        val maker = Maker(this, writer)
+        val placeIndex = PlaceIndex(this)
         McpMode.load(this)
         val appearance = Appearance(this)
         setContent {
@@ -53,12 +61,18 @@ class MainActivity : FragmentActivity() {
             var accent by remember { mutableStateOf(appearance.accent) }
             val dark = mode == ThemeMode.DARK || (mode == ThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
             LumaTheme(dark, accent) {
-                val state = remember { GalleryState(favorites.read(), favorites::write) }
+                val state = remember {
+                    GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
+                        albumSettings.keptBursts) { albumSettings.keptBursts = it }.apply { places = placeIndex.read() }
+                }
                 DisposableEffect(state) {
                     lockOnStop = state::lockVault
                     McpMode.onFavorites = { keys -> runOnUiThread { state.showFavorites(keys) } }
-                    onDispose { lockOnStop = null; McpMode.onFavorites = {} }
+                    McpMode.onAlbumPrefs = { prefs -> runOnUiThread { state.showAlbumPrefs(prefs) } }
+                    onDispose { lockOnStop = null; McpMode.onFavorites = {}; McpMode.onAlbumPrefs = {} }
                 }
+                var location by remember { mutableStateOf(MediaAccess.location(this)) }
+                val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { location = it }
                 val scope = rememberCoroutineScope()
                 var granted by remember { mutableStateOf(MediaAccess.granted(this)) }
                 fun reload() = scope.launch {
@@ -84,6 +98,8 @@ class MainActivity : FragmentActivity() {
                     confirm.launch(IntentSenderRequest.Builder(request.intentSender).build())
                 }
                 fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+                /** A new file made (or not): says so and shows it. */
+                fun done(ok: Boolean, saved: Int): Boolean { say(getString(if (ok) saved else R.string.make_failed)); if (ok) reload(); return ok }
                 // Coming back to Luma (a photo taken, deleted elsewhere, access changed) shows the current state.
                 LifecycleResumeEffect(Unit) { granted = MediaAccess.granted(this@MainActivity); reload(); onPauseOrDispose { } }
                 val uris = { items: List<Media> -> items.map { it.uri } }
@@ -103,12 +119,46 @@ class MainActivity : FragmentActivity() {
                         // A failure shows in the editor itself, with «Volver» and «Reintentar» (LumaApp › Editor).
                         withContext(Dispatchers.IO) { runCatching { app.luma.gallery.edit.Render.load(contentResolver, item.uri) }.getOrNull() }
                     },
-                    saveEdit = { item, picture ->
-                        val folder = writer.saveEdited(item, picture)
-                        say(if (folder != null) getString(R.string.edit_saved, folder) else getString(R.string.edit_save_failed))
-                        if (folder != null) reload()
-                        folder != null
+                    saveEdit = { item, picture, mode ->
+                        // «Reemplazar original»: only JPEG, and only after Android's confirmation; anything else is a copy.
+                        if (mode == SaveMode.REPLACE && writer.mime(item) == "image/jpeg" && Build.VERSION.SDK_INT >= 30) {
+                            ask(MediaStore.createWriteRequest(contentResolver, uris(listOf(item)))) { ok ->
+                                if (ok && writer.overwrite(item, picture)) say(getString(R.string.edit_replaced))
+                                else if (ok) say(getString(R.string.edit_save_failed))
+                            }
+                            true
+                        } else {
+                            if (mode == SaveMode.REPLACE) say(getString(R.string.save_replace_only_jpeg))
+                            val folder = writer.saveEdited(item, picture)
+                            if (mode != SaveMode.REPLACE) say(if (folder != null) getString(R.string.edit_saved, folder) else getString(R.string.edit_save_failed))
+                            if (folder != null) reload()
+                            folder != null
+                        }
                     },
+                    saveMode = { albumSettings.saveMode },
+                    setSaveMode = { albumSettings.saveMode = it },
+                    exif = { item -> withContext(Dispatchers.IO) { ExifReader.read(contentResolver, item.uri, MediaAccess.location(this@MainActivity)) } },
+                    hasLocation = { location },
+                    askLocation = { askLocation.launch(MediaAccess.LOCATION) },
+                    findPlaces = { progress ->
+                        withContext(Dispatchers.IO) {
+                            val found = placeIndex.read().toMutableMap()
+                            val todo = state.media.filter { !it.isVideo && it.key !in found }
+                            todo.forEachIndexed { i, m ->
+                                val e = ExifReader.read(contentResolver, m.uri, true)
+                                found[m.key] = if (e?.hasLocation == true) e.latitude!! to e.longitude!! else null
+                                if (i % 20 == 0) { withContext(Dispatchers.Main) { progress(i, todo.size) }; placeIndex.write(found) }
+                            }
+                            placeIndex.write(found)
+                            found
+                        }
+                    },
+                    preview = { item, side -> withContext(Dispatchers.IO) { maker.thumbnail(item, side) } },
+                    collage = { items, layout, bg -> done(maker.collage(items, layout, bg) != null, R.string.collage_saved) },
+                    scan = { items, corners, mode, pdf -> done(maker.scan(items, mode, pdf, corners).isNotEmpty(), R.string.scan_saved) },
+                    trim = { item, s, e -> done(maker.trim(item, s, e) != null, R.string.video_saved) },
+                    gif = { item, s, e -> done(maker.gif(item, s, e) != null, R.string.gif_saved) },
+                    motionVideo = { item -> scope.launch { if (maker.motionVideo(item) != null) { say(getString(R.string.video_saved)); reload() } else say(getString(R.string.motion_none)) } },
                     wallpaper = { open(Intent.ACTION_ATTACH_DATA, it) },
                     openWith = { item -> opening = item to Openers.find(this, item) },
                     copyClipboard = {

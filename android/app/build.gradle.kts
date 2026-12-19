@@ -55,6 +55,8 @@ dependencies {
     // Videos play inside Luma (same Media3 as Stone).
     implementation("androidx.media3:media3-exoplayer:1.6.1")
     implementation("androidx.media3:media3-ui:1.6.1")
+    // Detalles and Lugares: the camera's data (EXIF) read with AndroidX's maintained reader.
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
     // Bóveda: the phone's own lock (fingerprint, face, PIN…).
     implementation("androidx.biometric:biometric:1.1.0")
     testImplementation("junit:junit:4.13.2")

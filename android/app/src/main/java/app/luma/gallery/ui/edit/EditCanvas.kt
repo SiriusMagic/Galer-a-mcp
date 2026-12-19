@@ -46,6 +46,8 @@ import kotlin.math.hypot
                 Tool.DRAW -> Render.strokes(c.nativeCanvas, state.strokes, w, h)
                 Tool.MOSAIC -> Render.mosaic(c.nativeCanvas, picture, state.strokes, w, h)
                 Tool.TEXT -> Render.texts(c.nativeCanvas, state.texts, w, h)
+                Tool.ERASE -> Render.strokes(c.nativeCanvas, state.strokes, w, h)
+                Tool.WATERMARK -> state.markWords?.let { Render.watermark(c.nativeCanvas, state.watermark, it, w, h) }
                 else -> Unit
             }
         }
@@ -71,7 +73,7 @@ private fun corners(r: Rect) = listOf(r.topLeft, r.topRight, r.bottomRight, r.bo
 
 /** One finger: down, move, up. In «Recortar», near a corner moves that corner, anywhere else moves the frame. */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.gestures(state: EditorState, tool: Tool?) {
-    if (tool == null || tool == Tool.STUDIO || tool == Tool.ADJUST || tool == Tool.FILTERS) return
+    if (tool == null || tool == Tool.STUDIO || tool == Tool.ADJUST || tool == Tool.FILTERS || tool == Tool.WATERMARK) return
     fun pt(o: Offset) = Pt(o.x / size.width, o.y / size.height)
     awaitEachGesture {
         val down = awaitFirstDown()

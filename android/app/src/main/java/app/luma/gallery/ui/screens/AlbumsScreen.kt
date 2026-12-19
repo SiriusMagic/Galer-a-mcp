@@ -2,6 +2,7 @@ package app.luma.gallery.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -10,9 +11,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,23 +33,27 @@ import app.luma.gallery.ui.theme.LumaColors
 import coil.compose.AsyncImage
 import java.text.NumberFormat
 
-/** Built-in albums, «Más álbumes» (folders) and, on Android 11+, «Eliminado recientemente». */
-@Composable fun AlbumsScreen(pinned: List<Album>, more: List<Album>, trashCount: Int?, onOpen: (String) -> Unit, onTrash: () -> Unit,
-    onVault: () -> Unit,
-    modifier: Modifier = Modifier, header: @Composable () -> Unit) {
+/** Where the bottom card of Álbumes leads, with its count (null = no number). */
+class AlbumLink(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val count: Int?, val onClick: () -> Unit)
+
+/**
+ * Built-in albums, «Más álbumes» (folders, in the chosen order) and a card with Ráfagas, Lugares, Otros álbumes,
+ * Bóveda and «Eliminado recientemente». A long press on an album opens its menu ([onMenu]).
+ */
+@Composable fun AlbumsScreen(pinned: List<Album>, more: List<Album>, links: List<AlbumLink>, onOpen: (String) -> Unit,
+    onMenu: (Album) -> Unit, modifier: Modifier = Modifier, moreTitle: String? = null, header: @Composable () -> Unit) {
     val number = NumberFormat.getIntegerInstance()
     LazyVerticalGrid(GridCells.Fixed(3), modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { header() }
-        items(pinned, key = { it.id }) { AlbumTile(it, number, onOpen) }
+        items(pinned, key = { it.id }) { AlbumTile(it, number, onOpen, onMenu) }
         if (more.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.more_albums), Modifier.padding(top = 18.dp, start = 4.dp), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(moreTitle ?: stringResource(R.string.more_albums), Modifier.padding(top = 18.dp, start = 4.dp), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
-        items(more, key = { "f-" + it.id }) { AlbumTile(it, number, onOpen) }
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        items(more, key = { "f-" + it.id }) { AlbumTile(it, number, onOpen, onMenu) }
+        if (links.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                Line(Icons.Default.Lock, stringResource(R.string.vault), null, onVault)
-                if (trashCount != null) Line(Icons.Default.Delete, stringResource(R.string.trash), number.format(trashCount), onTrash)
+                links.forEach { Line(it.icon, it.title, it.count?.let(number::format), it.onClick) }
             }
         }
     }
@@ -67,8 +70,9 @@ import java.text.NumberFormat
     }
 }
 
-@Composable private fun AlbumTile(album: Album, number: NumberFormat, onOpen: (String) -> Unit) {
-    Column(Modifier.clickable { onOpen(album.id) }) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable private fun AlbumTile(album: Album, number: NumberFormat, onOpen: (String) -> Unit, onMenu: (Album) -> Unit) {
+    Column(Modifier.combinedClickable(onLongClick = { onMenu(album) }) { onOpen(album.id) }) {
         val cover = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
         Box(cover, contentAlignment = Alignment.Center) {
             if (album.cover != null) AsyncImage(album.cover.uri, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

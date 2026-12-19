@@ -1,5 +1,6 @@
 package app.luma.gallery.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
@@ -44,7 +45,7 @@ class GridEmpty(val icon: ImageVector, val title: String, val message: String, v
  */
 @Composable fun MediaGrid(items: List<Media>, favorites: Set<String>, selected: Set<String>, empty: GridEmpty?, byDay: Boolean,
     onTap: (Media) -> Unit, onSelection: (Set<String>) -> Unit, modifier: Modifier = Modifier, zoom: Zoom = Zoom.DAY,
-    onZoom: ((Zoom) -> Unit)? = null, header: LazyGridScope.() -> Unit = {}) {
+    onZoom: ((Zoom) -> Unit)? = null, badge: @Composable (Media) -> String? = { null }, header: LazyGridScope.() -> Unit = {}) {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -67,17 +68,20 @@ class GridEmpty(val icon: ImageVector, val title: String, val message: String, v
                 Text(sectionLabel(day, level, format), Modifier.padding(start = 18.dp, top = 18.dp, bottom = 10.dp), fontSize = 18.sp,
                     fontWeight = FontWeight.Medium)
             }
-            items(list, key = { it.key }) { item -> Tile(item, item.key in favorites, selected.isNotEmpty(), item.key in selected, level, onTap) }
+            items(list, key = { it.key }) { item -> Tile(item, item.key in favorites, selected.isNotEmpty(), item.key in selected, level, badge(item), onTap) }
         }
     }
 }
 
-@Composable private fun Tile(item: Media, favorite: Boolean, selecting: Boolean, picked: Boolean, zoom: Zoom, onTap: (Media) -> Unit) {
+@Composable private fun Tile(item: Media, favorite: Boolean, selecting: Boolean, picked: Boolean, zoom: Zoom, badge: String?, onTap: (Media) -> Unit) {
     // Marcada, la esquina superior derecha abraza el check (SelectableTile).
     SelectableTile(selecting, picked, Modifier.fillMaxWidth().aspectRatio(1f).clickable { onTap(item) }) {
         AsyncImage(item.uri, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         if (item.isVideo && zoom == Zoom.DAY) Text(Library.duration(item.durationMs), Modifier.align(Alignment.BottomStart).padding(6.dp),
             color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        // «Eliminado recientemente»: the days left before Android deletes it for good.
+        if (badge != null) Text(badge, Modifier.align(Alignment.TopStart).padding(5.dp).background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp, vertical = 1.dp), color = Color.White, fontSize = 11.sp)
         if (favorite && zoom == Zoom.DAY) Icon(Icons.Default.Favorite, null, Modifier.align(Alignment.BottomEnd).padding(6.dp).size(15.dp), tint = LumaColors.Heart)
     }
 }

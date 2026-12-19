@@ -196,11 +196,9 @@
     <string name="album_merge">Merge into…</string>
     <string name="album_delete">Delete album</string>
     <string name="album_cover_reset">Automatic cover</string>
-    <string name="album_delete_text">Its %1$d items go to Recently deleted; Android asks first.</string>
     <string name="album_merge_text">The items of “%1$s” move to the album you choose (Android asks first).</string>
     <string name="album_rename_text">Its photos and videos move to a folder with the new name (Android asks first).</string>
     <string name="name_empty">Type a name</string>
-    <string name="name_too_long">At most %1$d characters</string>
     <string name="name_duplicate">There is already an album with that name</string>
     <string name="others_albums">Other albums</string>
     <string name="others_hint">Albums you took out of the main list. They are still on the phone.</string>
@@ -215,7 +213,6 @@
     <string name="done">Done</string>
     <string name="use_as_album_cover">Use as album cover</string>
     <string name="use_as_year_cover">Use as cover of %1$d</string>
-    <string name="cover_set">Cover changed</string>
     <string name="bursts">Bursts</string>
     <string name="bursts_empty_title">No bursts</string>
     <string name="bursts_empty">Photos shot one right after another show up here.</string>
@@ -309,7 +306,6 @@
     <string name="slide_music">Music</string>
     <string name="slide_music_off">No music</string>
     <string name="pause">Pause</string>
-    <string name="working">Working…</string>
     <string name="widget_name">Featured photo</string>
     <string name="widget_desc">One of your photos each day, without internet.</string>
     <string name="widget_empty">Open Luma to see your photos</string>
@@ -317,5 +313,13 @@
     <plurals name="days_left">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="album_delete_text">
+        <item quantity="one">Its item goes to Recently deleted; Android asks first.</item>
+        <item quantity="other">Its %d items go to Recently deleted; Android asks first.</item>
+    </plurals>
+    <plurals name="name_too_long">
+        <item quantity="one">At most %d character</item>
+        <item quantity="other">At most %d characters</item>
     </plurals>
 </resources>

@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Environment
 import android.util.Size
+import androidx.core.graphics.scale
 import app.luma.gallery.edit.CollageLayout
 import app.luma.gallery.edit.EditOp
 import app.luma.gallery.edit.ColorMath
@@ -28,7 +29,7 @@ class Maker(private val context: Context, private val writer: MediaWriter) {
 
     suspend fun collage(items: List<Media>, layout: CollageLayout, background: Int = -1): Uri? = withContext(Dispatchers.IO) {
         val photos = items.filterNot { it.isVideo }.take(layout.count)
-        if (photos.size != layout.count) return@withContext null
+        if (photos.size < 2) return@withContext null
         val bitmaps = photos.mapNotNull { runCatching { Render.load(resolver, it.uri, 1600) }.getOrNull() }
         if (bitmaps.size != photos.size) return@withContext null
         val out = Render.collage(bitmaps, layout, background = background)
@@ -40,7 +41,7 @@ class Maker(private val context: Context, private val writer: MediaWriter) {
         val photos = items.filterNot { it.isVideo }
         fun page(i: Int): Bitmap {
             val src = Render.load(resolver, photos[i].uri)
-            return Render.scan(src, corners?.getOrNull(i) ?: Render.guessCorners(src), mode) ?: src
+            return Render.scan(src, corners?.getOrNull(i)?.takeIf { it.size == 4 } ?: Render.guessCorners(src), mode) ?: src
         }
         if (photos.isEmpty()) return@withContext emptyList()
         if (pdf) listOfNotNull(writer.pdf(photos.size, "Escaneo " + stamp(), ::page))
@@ -57,7 +58,7 @@ class Maker(private val context: Context, private val writer: MediaWriter) {
             val frames = Gif.frameTimes(startMs, endMs).mapNotNull { t ->
                 val f = r.getScaledFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 360, 360) ?: return@mapNotNull null
                 if (w == 0) { w = f.width; h = f.height }
-                val sized = if (f.width == w && f.height == h) f else Bitmap.createScaledBitmap(f, w, h, true)
+                val sized = if (f.width == w && f.height == h) f else f.scale(w, h)
                 Render.pixels(sized)
             }
             if (frames.isEmpty()) return@withContext null

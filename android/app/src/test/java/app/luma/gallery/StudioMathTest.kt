@@ -61,7 +61,8 @@ class StudioMathTest {
     }
 
     @Test fun collageCellsCoverTheCanvasWithGaps() {
-        for (n in Collages.MIN..Collages.MAX) assertTrue("layout for $n", Collages.layoutsFor(n).isNotEmpty() || n == 7 || n == 8)
+        for (n in Collages.MIN..Collages.MAX) assertTrue("layout for $n", Collages.layoutsFor(n).all { it.count >= n } && Collages.layoutsFor(n).isNotEmpty())
+        assertEquals(listOf(CollageLayout.GRID9), Collages.layoutsFor(7)); assertTrue(Collages.layoutsFor(1).isEmpty())
         CollageLayout.entries.forEach { layout ->
             val area = layout.cells.sumOf { (it.width * it.height).toDouble() }
             assertEquals(layout.name, 1.0, area, 0.001)

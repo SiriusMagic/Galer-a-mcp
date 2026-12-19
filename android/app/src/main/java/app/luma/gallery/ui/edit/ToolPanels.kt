@@ -38,6 +38,7 @@ import app.luma.gallery.edit.Filter
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Big(Icons.Default.AutoFixHigh, R.string.edit_enhance, Modifier.weight(1f), !state.busy) { state.enhance() }
         Big(Icons.Default.FilterCenterFocus, R.string.edit_sharpen, Modifier.weight(1f), !state.busy) { state.sharpen() }
+        Big(Icons.Default.Hd, R.string.edit_hd, Modifier.weight(1f), !state.busy) { state.upscale() }
     }
 }
 

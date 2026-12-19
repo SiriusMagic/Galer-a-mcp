@@ -11,7 +11,7 @@ import kotlin.math.sin
  */
 
 /** The editor's sections, in the order of the bottom bar. */
-enum class Tool { STUDIO, CROP, ADJUST, FILTERS, DRAW, MOSAIC, TEXT }
+enum class Tool { STUDIO, CROP, ADJUST, FILTERS, DRAW, MOSAIC, TEXT, WATERMARK, ERASE }
 
 /** «Dibujar»: the eraser, free hand, dotted free hand, line, dashed line, arrow, oval and rectangle. */
 enum class Brush(val shape: Boolean) {

@@ -35,18 +35,23 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             !hasPermission -> PermissionScreen(onGrant)
             // Reading MediaStore the first time: the shape of the grid that is coming, not a lone «Cargando…».
             !state.loaded -> FamiliaSkeletonGrid(Modifier.statusBarsPadding().padding(top = 72.dp), columns = 4, rows = 7, gap = 2.dp)
-            state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook) {
+            state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook, saveMode = actions.saveMode(), onSaveMode = actions.setSaveMode) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
-            state.page == Page.ALBUMS -> {
-                val (pinned, more) = state.albums
-                AlbumsScreen(pinned, more, state.trash.size.takeIf { actions.trash != null }, state::openAlbum, { state.go(Page.TRASH) },
-                    actions.openVault) {
-                    Header(stringResource(R.string.albums), null) {
-                        Action(Icons.Default.Add, R.string.new_album) { naming = true; toAlbum = emptyList() }; settings()
-                    }
+            state.page == Page.ALBUMS || state.page == Page.OTHERS -> AlbumsPage(state, actions) { naming = true; toAlbum = emptyList() }
+            state.page == Page.BURSTS -> state.bursts.firstOrNull { it.id == state.burst }?.let { b ->
+                BurstPick(b, { actions.trash?.invoke(it); state.openBurst(null) }, { state.keepBurst(b.id) }) {
+                    Header(stringResource(R.string.bursts), { state.back() }) {}
                 }
+            } ?: BurstsScreen(state.bursts, { state.openBurst(it) }) { Header(stringResource(R.string.bursts), { state.back() }) { settings() } }
+            state.page == Page.PLACES && state.place == null -> PlacesScreen(state.placeList, state.places.size, actions.hasLocation(),
+                actions.askLocation, { progress -> state.places = actions.findPlaces(progress) }, { state.openPlace(it) }) {
+                Header(stringResource(R.string.places), { state.back() }) { settings() }
             }
+            state.page == Page.PHOTOS && state.album == null && state.target == null && state.zoom == app.luma.gallery.data.Zoom.COVERS ->
+                YearsScreen(state.years, { state.zoom = app.luma.gallery.data.Zoom.YEAR }, { state.zoom = app.luma.gallery.data.Zoom.YEAR }) {
+                    Header(stringResource(R.string.years), null) { select(); settings() }
+                }
             state.page == Page.MEMORIES && state.memory == null -> MemoriesScreen(state.memories, { state.openMemory(it) }) {
                 Header(stringResource(R.string.memories), null) { settings() }
             }
@@ -65,12 +70,18 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     }
     state.viewing?.let { item ->
         Viewer(state.visible.ifEmpty { listOf(item) }, item, state.favorites,
-            ViewerActions(state::toggleFavorite, { actions.share(listOf(it)) }, { if (it.isVideo) actions.edit(it) else state.editing = it }, actions.trash?.let { t -> { m -> t(listOf(m)) } },
+            ViewerActions(state::toggleFavorite, { actions.share(listOf(it)) }, { if (it.isVideo) state.trimming = it else state.editing = it }, actions.trash?.let { t -> { m -> t(listOf(m)) } },
                 actions.wallpaper, actions.copyClipboard, actions.openWith, toAlbum = { toAlbum = listOf(it); naming = false },
-                hide = { actions.hide(listOf(it)) }, pdf = { actions.pdf(listOf(it)) }),
+                hide = { actions.hide(listOf(it)) }, pdf = { actions.pdf(listOf(it)) }, exif = actions.exif,
+                albumCover = state.album?.takeIf { state.page == Page.PHOTOS }?.let { id -> { m -> state.updateAlbums { it.copy(covers = it.covers + (id to m.key)) } } },
+                yearCover = { m -> val y = java.time.Instant.ofEpochMilli(m.takenAt).atZone(java.time.ZoneId.systemDefault()).year
+                    state.updateAlbums { it.copy(covers = it.covers + ("year:$y" to m.key)) } },
+                scan = { state.scanning = listOf(it) }, motion = actions.motionVideo,
+                slideshow = { m -> val all = state.visible; val i = all.indexOf(m).coerceAtLeast(0); state.slideshow = all.drop(i) + all.take(i) }),
             onShowing = { state.viewing = it }, onClose = { state.viewing = null })
     }
     state.editing?.let { item -> Editor(item, actions) { state.editing = null } }
+    Overlays(state, actions)
 }
 
 /**
@@ -82,13 +93,14 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     val editor = remember(item.key) { app.luma.gallery.ui.edit.EditorState(scope) }
     var failed by remember(item.key) { mutableStateOf(false) }
     var attempt by remember(item.key) { mutableIntStateOf(0) }
-    LaunchedEffect(item.key, attempt) { failed = false; actions.loadEdit(item)?.let(editor::start) ?: run { failed = true } }
+    LaunchedEffect(item.key, attempt) { failed = false; actions.loadEdit(item)?.let { editor.start(it, item.takenAt) } ?: run { failed = true } }
+    var mode by remember { mutableStateOf(actions.saveMode()) }
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (failed) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
             BackHandler(onBack = onClose)
             FamiliaErrorState(onClose, title = stringResource(R.string.edit_load_failed),
                 message = stringResource(R.string.edit_load_failed_text), onRetry = { attempt++ })
-        } else app.luma.gallery.ui.edit.EditorScreen(editor, onClose) { actions.saveEdit(item, it) }
+        } else app.luma.gallery.ui.edit.EditorScreen(editor, onClose, mode, { mode = it; actions.setSaveMode(it) }) { p, m -> actions.saveEdit(item, p, m) }
     }
 }
 
@@ -117,7 +129,10 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             actions.trash?.let { trash -> Triple(Icons.Default.Delete, R.string.delete) { trash(picked); state.clearSelection() } },
             Triple(Icons.Default.Close, R.string.cancel) { state.clearSelection() }),
             more = listOf(R.string.hide to { actions.hide(picked); state.clearSelection() },
-                R.string.export_pdf to { actions.pdf(picked); state.clearSelection() }))
+                R.string.export_pdf to { actions.pdf(picked); state.clearSelection() },
+                R.string.collage to { state.collage = picked.filterNot { it.isVideo }; state.clearSelection() },
+                R.string.slideshow to { state.slideshow = picked; state.clearSelection() },
+                R.string.scan_document to { state.scanning = picked.filterNot { it.isVideo }; state.clearSelection() }))
     }
 }
 
@@ -128,6 +143,9 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
         state.page == Page.SEARCH -> stringResource(R.string.search)
         state.page == Page.TRASH -> stringResource(R.string.trash)
         state.page == Page.MEMORIES -> state.memories.firstOrNull { it.id == state.memory }?.let { title(it) }.orEmpty()
+        state.page == Page.PLACES -> state.placeList.firstOrNull { it.id == state.place }?.let {
+            app.luma.gallery.data.ExifText.coordinates(it.latitude, it.longitude, listOf(stringResource(R.string.hemi_n), stringResource(R.string.hemi_s),
+                stringResource(R.string.hemi_e), stringResource(R.string.hemi_w)), digits = 2) }.orEmpty()
         else -> state.album?.let { id -> (state.albums.first + state.albums.second).firstOrNull { it.id == id }?.let { albumName(it) } ?: id }
             ?: stringResource(R.string.photos)
     }
@@ -137,14 +155,21 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
         Page.TRASH -> GridEmpty(Icons.Default.DeleteOutline, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty))
         else -> GridEmpty(Icons.Default.PhotoLibrary, stringResource(R.string.photos_empty_title), stringResource(R.string.no_photos))
     }
-    val back = state.album != null || state.page == Page.TRASH || state.memory != null || state.target != null
+    val back = state.album != null || state.page == Page.TRASH || state.memory != null || state.target != null || state.place != null
+    val days: @Composable (Media) -> String? = { m -> if (state.page == Page.TRASH && m.expiresAt > 0) androidx.compose.ui.res.pluralStringResource(
+        R.plurals.days_left, app.luma.gallery.data.Library.daysLeft(m), app.luma.gallery.data.Library.daysLeft(m)) else null }
     MediaGrid(state.visible, state.favorites, state.selected, empty,
         byDay = state.page == Page.PHOTOS && (state.album == null || state.album == app.luma.gallery.data.Library.builtIn(AlbumKind.ALL)),
         onTap = { if (state.target != null) state.select(it) else state.tap(it) }, onSelection = state::setSelection,
-        zoom = state.zoom, onZoom = if (state.page == Page.PHOTOS && state.album == null) ({ z -> state.zoom = z }) else null) {
+        zoom = state.zoom, onZoom = if (state.page == Page.PHOTOS && state.album == null) ({ z -> state.zoom = z }) else null, badge = days) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
-                Header(title, if (back) ({ state.back() }) else null) { if (state.target == null) { select(); settings() } }
+                Header(title, if (back) ({ state.back() }) else null) {
+                    if (state.target == null) {
+                        if (back && state.page != Page.TRASH && state.visible.any { !it.isVideo }) Action(Icons.Default.Slideshow, R.string.slideshow) { state.slideshow = state.visible }
+                        select(); settings()
+                    }
+                }
                 if (state.page == Page.SEARCH) SearchBox(state.query, { state.query = it })
                 if (state.page == Page.TRASH) Text(stringResource(R.string.trash_hint), Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))

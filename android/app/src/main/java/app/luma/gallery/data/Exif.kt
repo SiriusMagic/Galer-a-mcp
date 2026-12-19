@@ -1,9 +1,8 @@
 package app.luma.gallery.data
 
 import android.content.ContentResolver
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import java.util.Locale
 
@@ -75,16 +74,16 @@ object ExifText {
 /** Reads [ExifFacts] from a photo. With «ubicación de fotos» allowed, Android leaves the GPS in (otherwise it is hidden). */
 object ExifReader {
     fun read(resolver: ContentResolver, uri: Uri, withLocation: Boolean): ExifFacts? = runCatching {
-        val source = if (withLocation && Build.VERSION.SDK_INT >= 29) runCatching { MediaStore.setRequireOriginal(uri) }.getOrDefault(uri) else uri
+        val source = if (withLocation) runCatching { MediaStore.setRequireOriginal(uri) }.getOrDefault(uri) else uri
         val stream = runCatching { resolver.openInputStream(source) }.getOrNull() ?: resolver.openInputStream(uri)
         stream.use { input ->
             val e = ExifInterface(requireNotNull(input))
-            val latLong = FloatArray(2).takeIf { e.getLatLong(it) }
+            val latLong = e.latLong
             ExifFacts(
                 make = e.getAttribute(ExifInterface.TAG_MAKE), model = e.getAttribute(ExifInterface.TAG_MODEL),
                 aperture = e.getAttributeDouble(ExifInterface.TAG_F_NUMBER, -1.0).takeIf { it > 0 },
                 exposure = e.getAttributeDouble(ExifInterface.TAG_EXPOSURE_TIME, -1.0).takeIf { it > 0 },
-                iso = e.getAttributeInt(ExifInterface.TAG_ISO_SPEED_RATINGS, -1).takeIf { it > 0 },
+                iso = e.getAttributeInt(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY, -1).takeIf { it > 0 },
                 focal = e.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, -1.0).takeIf { it > 0 },
                 focal35 = e.getAttributeInt(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, -1).takeIf { it > 0 },
                 flash = e.getAttributeInt(ExifInterface.TAG_FLASH, -1).takeIf { it >= 0 },

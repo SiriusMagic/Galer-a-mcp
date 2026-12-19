@@ -27,7 +27,12 @@ object Collages {
     /** The longer side of a saved collage, in pixels. */
     const val SIDE_PX = 2400
 
-    fun layoutsFor(count: Int): List<CollageLayout> = CollageLayout.entries.filter { it.count == count }
+    /** The layouts for [count] photos: those with exactly that many cells, else the smallest bigger one (blank cells stay background). */
+    fun layoutsFor(count: Int): List<CollageLayout> {
+        if (count !in MIN..MAX) return emptyList()
+        return CollageLayout.entries.filter { it.count == count }
+            .ifEmpty { CollageLayout.entries.filter { it.count > count }.groupBy { it.count }.minBy { it.key }.value }
+    }
 
     /** Each cell in pixels on a [w]×[h] canvas, [gap] pixels between cells and around them. */
     fun cells(layout: CollageLayout, w: Int, h: Int, gap: Float): List<FloatArray> = layout.cells.map { b ->

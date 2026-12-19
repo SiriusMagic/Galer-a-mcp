@@ -42,7 +42,11 @@ import java.util.Date
 class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, val edit: (Media) -> Unit,
     val delete: ((Media) -> Unit)?, val wallpaper: (Media) -> Unit = {},
     val copy: (Media) -> Unit = {}, val openWith: (Media) -> Unit = {}, val toAlbum: (Media) -> Unit = {},
-    val hide: (Media) -> Unit = {}, val pdf: (Media) -> Unit = {})
+    val hide: (Media) -> Unit = {}, val pdf: (Media) -> Unit = {},
+    val exif: suspend (Media) -> app.luma.gallery.data.ExifFacts? = { null },
+    /** «Usar como portada del álbum» (only inside an album) and «… de <año>». */
+    val albumCover: ((Media) -> Unit)? = null, val yearCover: (Media) -> Unit = {},
+    val scan: (Media) -> Unit = {}, val motion: (Media) -> Unit = {}, val slideshow: (Media) -> Unit = {})
 
 /**
  * Full screen, black, swipe between items; date on top; share · heart · edit · delete · more at the bottom.
@@ -105,6 +109,12 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                             Item(R.string.to_album) { menu = false; actions.toAlbum(item) }
                             Item(R.string.hide) { menu = false; actions.hide(item) }
                             if (!item.isVideo) Item(R.string.export_pdf) { menu = false; actions.pdf(item) }
+                            Item(R.string.slideshow) { menu = false; actions.slideshow(item) }
+                            if (!item.isVideo) Item(R.string.scan_document) { menu = false; actions.scan(item) }
+                            if (!item.isVideo && (item.name.endsWith(".jpg", true) || item.name.endsWith(".jpeg", true))) Item(R.string.motion_extract) { menu = false; actions.motion(item) }
+                            actions.albumCover?.let { set -> Item(R.string.use_as_album_cover) { menu = false; set(item) } }
+                            val year = java.time.Instant.ofEpochMilli(item.takenAt).atZone(java.time.ZoneId.systemDefault()).year
+                            DropdownMenuItem({ Text(stringResource(R.string.use_as_year_cover, year)) }, { menu = false; actions.yearCover(item) })
                             Item(R.string.details) { menu = false; details = true }
                             if (!item.isVideo) Item(R.string.wallpaper) { menu = false; actions.wallpaper(item) }
                             Item(R.string.copy_clipboard) { menu = false; actions.copy(item) }
@@ -113,7 +123,7 @@ class ViewerActions(val favorite: (Media) -> Unit, val share: (Media) -> Unit, v
                     }
                 }
             }
-            if (details) DetailsDialog(item) { details = false }
+            if (details) DetailsDialog(item, actions.exif) { details = false }
         }
     }
 }
