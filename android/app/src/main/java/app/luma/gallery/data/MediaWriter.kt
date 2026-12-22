@@ -50,7 +50,13 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
         runCatching {
             val bytes = resolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return@runCatching false
             val still = MotionPhoto.still(bytes) ?: return@runCatching false
-            if (replace) { resolver.openOutputStream(item.uri, "wt").use { requireNotNull(it).write(still) }; true }
+            if (replace) {
+                // The motion photo as it was is kept first, so «Restaurar original» brings it back with its video.
+                OriginalRules.keepFirst(replace = true, keep = { originals.keep(item.key, bytes) }) {
+                    resolver.openOutputStream(item.uri, "wt").use { requireNotNull(it).write(still) }
+                }
+                true
+            }
             else create(Library.safeName(item.name.substringBeforeLast('.')) + " sin movimiento.jpg", "image/jpeg", folderOf(item)) { it.write(still) } != null
         }.getOrDefault(false)
     }
@@ -162,8 +168,10 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
         if (mime(original) != "image/jpeg") return@withContext false
         runCatching {
             // The photo as it was is kept first, so «Restaurar original» can bring it back.
-            resolver.openInputStream(original.uri)?.use { originals.keep(original.key, it.readBytes()) }
-            resolver.openOutputStream(original.uri, "wt").use { check(picture.compress(Bitmap.CompressFormat.JPEG, 95, requireNotNull(it))) }
+            val before = requireNotNull(resolver.openInputStream(original.uri)).use { it.readBytes() }
+            OriginalRules.keepFirst(replace = true, keep = { originals.keep(original.key, before) }) {
+                resolver.openOutputStream(original.uri, "wt").use { check(picture.compress(Bitmap.CompressFormat.JPEG, 95, requireNotNull(it))) }
+            }
             resolver.update(original.uri, ContentValues().apply {
                 put(MediaStore.MediaColumns.WIDTH, picture.width); put(MediaStore.MediaColumns.HEIGHT, picture.height)
             }, null, null)

@@ -40,6 +40,15 @@ object OriginalRules {
     const val MAX_COUNT = 40
     const val MAX_BYTES = 300L * 1024 * 1024
 
+    /**
+     * Writing over a photo: when [replace], [keep] the original first and only then [write]; if keeping fails, nothing
+     * is written (the exception goes up). A copy ([replace] false) just writes.
+     */
+    inline fun keepFirst(replace: Boolean, keep: () -> Unit, write: () -> Unit) {
+        if (replace) keep()
+        write()
+    }
+
     data class Kept(val key: String, val bytes: Long, val at: Long)
 
     /** A file name for [key] that cannot leave the folder. */
