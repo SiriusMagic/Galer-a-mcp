@@ -115,6 +115,19 @@ class MainActivity : FragmentActivity() {
                         McpMode.nextMove()?.let { next -> runOnUiThread { moveAsked(next) } }
                     }
                 }
+                /** «Restaurar original» (from the viewer, or asked by Arka): Android asks the person, then the kept original goes back. */
+                fun restoreAsked(item: Media) {
+                    if (Build.VERSION.SDK_INT < 30 || !writer.originals.has(item.key)) return
+                    ask(MediaStore.createWriteRequest(contentResolver, listOf(item.uri))) { ok ->
+                        if (ok) say(getString(if (writer.restoreOriginal(item)) R.string.restore_original_done else R.string.edit_save_failed))
+                        McpMode.nextRestore()?.let { next -> runOnUiThread { restoreAsked(next) } }
+                    }
+                }
+                DisposableEffect(Unit) {
+                    McpMode.onRestoreWaiting = { runOnUiThread { if (afterConfirm == null) McpMode.nextRestore()?.let(::restoreAsked) } }
+                    McpMode.nextRestore()?.let(::restoreAsked)
+                    onDispose { McpMode.onRestoreWaiting = {} }
+                }
                 DisposableEffect(Unit) {
                     McpMode.onMoveWaiting = { runOnUiThread { if (afterConfirm == null) McpMode.nextMove()?.let(::moveAsked) } }
                     McpMode.nextMove()?.let(::moveAsked)
@@ -157,6 +170,9 @@ class MainActivity : FragmentActivity() {
                             folder != null
                         }
                     },
+                    hasOriginal = { writer.originals.has(it.key) },
+                    restoreOriginal = { restoreAsked(it) },
+                    placeOf = { item -> withContext(Dispatchers.IO) { maker.placeOf(item) } },
                     saveMode = { albumSettings.saveMode },
                     setSaveMode = { albumSettings.saveMode = it },
                     exif = { item -> withContext(Dispatchers.IO) { ExifReader.read(contentResolver, item.uri, MediaAccess.location(this@MainActivity)) } },

@@ -25,6 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import app.luma.gallery.edit.EditRules
 import app.luma.gallery.edit.Pt
 import app.luma.gallery.edit.Render
 import app.luma.gallery.edit.Tool
@@ -35,22 +40,33 @@ import kotlin.math.hypot
     val density = LocalDensity.current
     val scale = minOf(constraints.maxWidth.toFloat() / picture.width, constraints.maxHeight.toFloat() / picture.height)
     val w = (picture.width * scale).toInt().coerceAtLeast(1); val h = (picture.height * scale).toInt().coerceAtLeast(1)
-    val image = remember(picture) { picture.asImageBitmap() }
-    val matrix = state.previewMatrix
-    val tool = state.tool
-    Canvas(Modifier.size(with(density) { w.toDp() }, with(density) { h.toDp() }).pointerInput(tool) { gestures(state, tool) }) {
-        drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero, IntSize(w, h),
-            colorFilter = matrix?.let { ColorFilter.colorMatrix(ColorMatrix(it)) })
+    // «Comparar» shows the photo as it was opened; a worked-out preview (Ajustes, Desenfoque) replaces the picture.
+    val shown = (if (state.comparing) state.original else state.preview) ?: picture
+    val image = remember(shown) { shown.asImageBitmap() }
+    val matrix = state.previewMatrix.takeIf { !state.comparing }
+    val tool = state.tool.takeIf { !state.comparing }
+    val angle = if (tool == Tool.CROP) state.straighten else 0f
+    val grow = if (angle != 0f) EditRules.straightenScale(picture.width, picture.height, angle) else 1f
+    Canvas(Modifier.size(with(density) { w.toDp() }, with(density) { h.toDp() }).clipToBounds().pointerInput(tool) { gestures(state, tool) }) {
+        withTransform({ rotate(angle); scale(grow, grow) }) {
+            drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), IntOffset.Zero, IntSize(w, h),
+                colorFilter = matrix?.let { ColorFilter.colorMatrix(ColorMatrix(it)) })
+        }
         drawIntoCanvas { c ->
             when (tool) {
                 Tool.DRAW -> Render.strokes(c.nativeCanvas, state.strokes, w, h)
                 Tool.MOSAIC -> Render.mosaic(c.nativeCanvas, picture, state.strokes, w, h)
                 Tool.TEXT -> Render.texts(c.nativeCanvas, state.texts, w, h)
-                Tool.ERASE -> Render.strokes(c.nativeCanvas, state.strokes, w, h)
+                Tool.ERASE -> {
+                    Render.strokes(c.nativeCanvas, state.strokes, w, h)
+                    Render.strokes(c.nativeCanvas, state.lassos.map { app.luma.gallery.edit.Stroke(app.luma.gallery.edit.Brush.PEN, 0xCCFF3B30, 0.006f, it + it.first()) }, w, h)
+                }
+                Tool.BLUR -> Render.strokes(c.nativeCanvas, state.strokes, w, h)
                 Tool.WATERMARK -> state.markWords?.let { Render.watermark(c.nativeCanvas, state.watermark, it, w, h) }
                 else -> Unit
             }
         }
+        if (tool == Tool.BLUR) state.focus?.let { f -> drawCircle(Color.White, 26.dp.toPx(), Offset(f.x * w, f.y * h), style = Stroke(2.dp.toPx())) }
         if (tool == Tool.CROP) {
             val f = state.frame
             val r = Rect(f.left * w, f.top * h, f.right * w, f.bottom * h)

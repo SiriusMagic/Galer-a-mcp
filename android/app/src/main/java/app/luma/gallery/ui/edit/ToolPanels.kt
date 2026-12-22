@@ -45,6 +45,7 @@ import app.luma.gallery.edit.Filter
 /** «Recortar»: the frame's shape; turn or mirror the photo; «Encuadre» (rule of thirds) and «Ampliar» (mirrored edges). */
 @Composable fun CropPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Chips(Aspect.entries, state.aspect, { stringResource(aspectName(it)) }) { state.chooseAspect(it) }
+    StraightenRuler(state.straighten, state::straightenTo)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Big(Icons.Default.RotateRight, R.string.edit_rotate, Modifier.weight(1f), !state.busy) { state.turn() }
         Big(Icons.Default.Flip, R.string.edit_flip, Modifier.weight(1f), !state.busy) { state.mirror() }
@@ -54,18 +55,24 @@ import app.luma.gallery.edit.Filter
     Hint(R.string.edit_crop_hint)
 }
 
-/** «Ajustes»: pick brightness, contrast, saturation or warmth, then slide. */
+/** «Ajustes»: pick one of the fifteen (auto, exposure, … vignette), then slide; the ones only up go 0..100. */
 @Composable fun AdjustPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Chips(AdjustKind.entries, state.adjustKind, { stringResource(adjustName(it)) }) { state.adjustKind = it }
     val value = ColorMath.get(state.adjust, state.adjustKind)
-    Text("%+d".format((value * 100).toInt()), Modifier.fillMaxWidth(), color = Color.White, fontSize = 14.sp,
+    val min = state.adjustKind.min
+    Text((if (min < 0f) "%+d" else "%d").format((value * 100).toInt()), Modifier.fillMaxWidth(), color = Color.White, fontSize = 14.sp,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    Slider(value, state::setAdjust, Modifier.padding(horizontal = 24.dp), valueRange = -1f..1f,
+    Slider(value, state::setAdjust, Modifier.padding(horizontal = 24.dp), valueRange = min..1f,
         colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = EditColors.Active, inactiveTrackColor = EditColors.Button))
 }
 
-/** «Filtros»: each one shown on a small copy of the photo. */
-@Composable fun FilterPanel(state: EditorState) {
+/** «Filtros»: each one shown on a small copy of the photo, and how strong. */
+@Composable fun FilterPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (state.filter != Filter.NONE) StrengthSlider(state.strength) { state.strength = it }
+    FilterRow(state)
+}
+
+@Composable private fun FilterRow(state: EditorState) {
     val small = remember(state.picture) { state.picture?.let { p -> val k = 120f / maxOf(p.width, p.height); p.scale((p.width * k).toInt().coerceAtLeast(1), (p.height * k).toInt().coerceAtLeast(1)).asImageBitmap() } }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Filter.entries.forEach { f ->
@@ -90,14 +97,15 @@ import app.luma.gallery.edit.Filter
             colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
         TextButton({ state.addText(text); text = "" }, Modifier.padding(start = 8.dp), enabled = text.isNotBlank()) { Text(stringResource(R.string.edit_text_add)) }
     }
+    TextStyleRow(state)
     ColorRow(state.color) { state.color = it }
     SizeSlider(state.size) { state.size = it }
 }
 
-@Composable private fun Hint(text: Int) =
+@Composable fun Hint(text: Int) =
     Text(stringResource(text), Modifier.padding(horizontal = 24.dp), color = EditColors.Muted, fontSize = 14.sp)
 
-@Composable private fun Big(icon: ImageVector, label: Int, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+@Composable fun Big(icon: ImageVector, label: Int, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(EditColors.Button).clickable(enabled = enabled, onClick = onClick).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, Modifier.size(28.dp), tint = Color.White)
@@ -105,7 +113,7 @@ import app.luma.gallery.edit.Filter
     }
 }
 
-@Composable private fun <T> Chips(items: List<T>, chosen: T, name: @Composable (T) -> String, onPick: (T) -> Unit) {
+@Composable fun <T> Chips(items: List<T>, chosen: T, name: @Composable (T) -> String, onPick: (T) -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { item ->
             val on = item == chosen
@@ -116,13 +124,18 @@ import app.luma.gallery.edit.Filter
 }
 
 private fun aspectName(a: Aspect) = when (a) {
-    Aspect.FREE -> R.string.aspect_free; Aspect.SQUARE -> R.string.aspect_square; Aspect.R4_3 -> R.string.aspect_4_3
-    Aspect.R3_4 -> R.string.aspect_3_4; Aspect.R16_9 -> R.string.aspect_16_9; Aspect.R9_16 -> R.string.aspect_9_16
+    Aspect.FREE -> R.string.aspect_free; Aspect.ORIGINAL -> R.string.aspect_original; Aspect.SQUARE -> R.string.aspect_square
+    Aspect.R4_3 -> R.string.aspect_4_3; Aspect.R3_4 -> R.string.aspect_3_4; Aspect.R3_2 -> R.string.aspect_3_2; Aspect.R2_3 -> R.string.aspect_2_3
+    Aspect.R16_9 -> R.string.aspect_16_9; Aspect.R9_16 -> R.string.aspect_9_16
 }
 
 private fun adjustName(k: AdjustKind) = when (k) {
+    AdjustKind.AUTO -> R.string.adjust_auto; AdjustKind.EXPOSURE -> R.string.adjust_exposure
     AdjustKind.BRIGHTNESS -> R.string.adjust_brightness; AdjustKind.CONTRAST -> R.string.adjust_contrast
-    AdjustKind.SATURATION -> R.string.adjust_saturation; AdjustKind.WARMTH -> R.string.adjust_warmth
+    AdjustKind.HIGHLIGHTS -> R.string.adjust_highlights; AdjustKind.SHADOWS -> R.string.adjust_shadows; AdjustKind.BLACKS -> R.string.adjust_blacks
+    AdjustKind.SATURATION -> R.string.adjust_saturation; AdjustKind.VIBRANCE -> R.string.adjust_vibrance
+    AdjustKind.WARMTH -> R.string.adjust_warmth; AdjustKind.TINT -> R.string.adjust_tint; AdjustKind.DENOISE -> R.string.adjust_denoise
+    AdjustKind.CLARITY -> R.string.adjust_clarity; AdjustKind.SHARPNESS -> R.string.adjust_sharpness; AdjustKind.VIGNETTE -> R.string.adjust_vignette
 }
 
 private fun filterName(f: Filter) = when (f) {

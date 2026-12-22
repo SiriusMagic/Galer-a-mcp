@@ -51,9 +51,11 @@ import app.luma.gallery.edit.EditRules
     }
 }
 
-/** «Mosaico»: how big the squares are; the finger paints them over what should not be seen. */
+/** «Mosaico»: the style, how big; the finger paints it over what should not be seen (patterns take the colour). */
 @Composable fun MosaicPanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(stringResource(R.string.edit_mosaic_hint), Modifier.padding(horizontal = 24.dp), color = EditColors.Muted, fontSize = 14.sp)
+    MosaicStyles(state)
+    if (state.mosaicStyle.ordinal >= app.luma.gallery.edit.MosaicStyle.STRIPES.ordinal) ColorRow(state.color) { state.color = it }
     SizeSlider(state.size) { state.size = it }
 }
 

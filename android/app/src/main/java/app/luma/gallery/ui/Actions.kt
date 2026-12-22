@@ -53,6 +53,11 @@ class GalleryActions(
     val isMotion: suspend (Media) -> Boolean = { false },
     /** «Quitar movimiento»: a still copy, or the original replaced (as Ajustes › Cómo guardar says; Android asks). */
     val motionOff: (Media) -> Unit = {},
+    /** «Restaurar original»: whether Luma kept the original before an edit replaced it, and putting it back (Android asks). */
+    val hasOriginal: (Media) -> Boolean = { false },
+    val restoreOriginal: (Media) -> Unit = {},
+    /** Where a photo was taken, as coordinates (for the watermark), or null. */
+    val placeOf: suspend (Media) -> String? = { null },
     /** «Leer código QR»: its text, or null when the photo has none. Opening and copying what it says. */
     val readQr: suspend (Media) -> String? = { null },
     val openUri: (String) -> Unit = {},

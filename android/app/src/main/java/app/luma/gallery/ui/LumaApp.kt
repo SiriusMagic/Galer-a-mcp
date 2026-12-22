@@ -81,7 +81,8 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
                     state.updateAlbums { it.copy(covers = it.covers + ("year:$y" to m.key)) } },
                 scan = { state.scanning = listOf(it) }, motion = actions.motionVideo, motionOff = actions.motionOff,
                 qr = { m -> scope.launch { state.qr = actions.readQr(m).orEmpty() } },
-                slideshow = { m -> val all = state.visible; val i = all.indexOf(m).coerceAtLeast(0); state.slideshow = all.drop(i) + all.take(i) }),
+                slideshow = { m -> val all = state.visible; val i = all.indexOf(m).coerceAtLeast(0); state.slideshow = all.drop(i) + all.take(i) },
+                hasOriginal = actions.hasOriginal, restoreOriginal = actions.restoreOriginal),
             onShowing = { state.viewing = it }, onClose = { state.viewing = null })
     }
     state.editing?.let { item -> Editor(item, actions) { state.editing = null } }
@@ -99,6 +100,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     var failed by remember(item.key) { mutableStateOf(false) }
     var attempt by remember(item.key) { mutableIntStateOf(0) }
     LaunchedEffect(item.key, attempt) { failed = false; actions.loadEdit(item)?.let { editor.start(it, item.takenAt) } ?: run { failed = true } }
+    LaunchedEffect(item.key) { editor.place = actions.placeOf(item) }
     var mode by remember { mutableStateOf(actions.saveMode()) }
     var motion by remember(item.key) { mutableStateOf(false) }
     LaunchedEffect(item.key) { motion = actions.isMotion(item) }

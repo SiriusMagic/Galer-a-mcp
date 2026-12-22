@@ -31,15 +31,23 @@ import app.luma.gallery.edit.Watermarks
     if (mark.content == MarkContent.CUSTOM) OutlinedTextField(mark.text, { state.watermark = mark.copy(text = it.take(60)) },
         Modifier.fillMaxWidth().padding(horizontal = 16.dp), singleLine = true, placeholder = { Text(stringResource(R.string.mark_text_hint)) },
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White))
+    if (state.place != null) Row(Modifier.padding(horizontal = 16.dp)) {
+        Toggle(stringResource(R.string.mark_with_place), mark.withPlace) { state.watermark = mark.copy(withPlace = !mark.withPlace) }
+    }
     Pick(MarkPlace.entries, mark.place, { stringResource(placeName(it)) }) { state.watermark = mark.copy(place = it) }
     SizeSlider(Watermarks.SIZES.indexOf(mark.size).coerceAtLeast(0)) { state.watermark = mark.copy(size = Watermarks.SIZES[it]) }
     ColorRow(EditRules.COLORS.indexOf(mark.color).coerceAtLeast(0)) { state.watermark = mark.copy(color = EditRules.COLORS[it]) }
 }
 
-/** «Quitar objetos»: paint over what should go, with the brush's size. */
+/** «Quitar objetos»: paint over what should go (or draw around it); the eraser takes paint back. */
 @Composable fun ErasePanel(state: EditorState) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Text(stringResource(R.string.edit_erase_hint), Modifier.padding(horizontal = 24.dp), color = EditColors.Muted, fontSize = 14.sp)
-    SizeSlider(state.size) { state.size = it }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Toggle(stringResource(R.string.erase_brush), !state.lassoMode && !state.erasing) { state.lassoMode = false; state.erasing = false }
+        Toggle(stringResource(R.string.erase_lasso), state.lassoMode) { state.lassoMode = true; state.erasing = false }
+        Toggle(stringResource(R.string.brush_eraser), state.erasing) { state.lassoMode = false; state.erasing = true }
+    }
+    if (!state.lassoMode) SizeSlider(state.size) { state.size = it }
 }
 
 @Composable private fun <T> Pick(items: List<T>, chosen: T, name: @Composable (T) -> String, onPick: (T) -> Unit) {
