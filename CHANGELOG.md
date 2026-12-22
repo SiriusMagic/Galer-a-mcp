@@ -105,7 +105,7 @@ el pincel.
     guardar encima está `gallery_edit_restore`.
 
 **Pruebas:** 187 (antes 154), todas pasan; las nuevas cubren las matemáticas sobre `IntArray`/`FloatArray`
-(`EditMathTest`), el editor y el dibujo (`EditOneOneTest`) y las herramientas MCP (`McpEditToolsTest`, `MotionOriginalTest`).
+(`EditMathTest`), el editor y el dibujo (`EditOneOneTest`) las herramientas MCP (`McpEditToolsTest`) y guardar el original al quitar el movimiento (`MotionOriginalTest`).
 
 **Sin probar en un teléfono real** (solo pruebas con Robolectric en el ordenador): el detector de caras de Android
 (en las pruebas no encuentra ninguna), la velocidad de los ajustes de píxel, del desenfoque y de quitar objetos con
