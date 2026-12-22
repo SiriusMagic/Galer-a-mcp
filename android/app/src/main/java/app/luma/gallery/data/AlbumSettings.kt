@@ -47,6 +47,16 @@ class AlbumSettings(context: Context) {
         get() = SaveMode.read(prefs.getString("save.mode", null))
         set(value) = prefs.edit { putString("save.mode", value?.name ?: SaveMode.ASK) }
 
+    /**
+     * Once, on the first start of 1.1: who updated from 1.0 without choosing (1.0 then asked each time) keeps
+     * «Preguntar»; a new install starts with «Copia nueva». [updated] says the app was installed before this version.
+     */
+    fun migrateSaveMode(updated: Boolean) {
+        if (prefs.getBoolean("save.migrated", false)) return
+        val next = SaveMode.migrate(prefs.getString("save.mode", null), updated)
+        prefs.edit { putBoolean("save.migrated", true); if (next != null) putString("save.mode", next) }
+    }
+
     private fun JSONArray?.strings(): List<String> = this?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
 
     private companion object { const val KEY = "prefs.v1" }
@@ -57,6 +67,8 @@ enum class SaveMode { COPY, REPLACE;
     companion object {
         const val ASK = "ASK"
         /** What was stored: nothing yet is a new copy; «ASK» asks each time. */
+        /** What to store on the first start of 1.1 (null: leave it): nothing stored after an update meant «ask». */
+        fun migrate(stored: String?, updated: Boolean): String? = if (stored == null && updated) ASK else null
         fun read(stored: String?): SaveMode? = when (stored) { null -> COPY; ASK -> null; else -> entries.firstOrNull { it.name == stored } ?: COPY }
     }
 }

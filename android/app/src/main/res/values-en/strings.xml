@@ -28,7 +28,7 @@
     <string name="album_camera">Camera</string>
     <string name="album_videos">Videos</string>
     <string name="album_screenshots">Screenshots</string>
-    <string name="privacy_text">Your photos never leave the phone. No ads, no cloud copies. Only if you turn on the link with Arka (Gateway Hub) can your AI query data about your photos (never the images), on the phone. Editing is worked out on the phone, with no downloaded models. Before replacing an edited photo, Luma keeps the original in its private folder so it can be restored; it goes away with the app.</string>
+    <string name="privacy_text">Your photos never leave the phone. No ads, no cloud copies. Only if you turn on the link with Arka (Gateway Hub) can your AI query data about your photos (never the images), make edited copies and ask to move photos or restore an original; moving and restoring always wait for your confirmation on the phone, and your AI cannot replace or delete photos. Editing is worked out on the phone, with no downloaded models. Before replacing a photo, Luma keeps the original in its private folder so it can be restored; it goes away with the app.</string>
     <plurals name="selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -407,4 +407,5 @@
     <string name="erase_lasso">Draw around</string>
     <string name="restore_original">Restore original</string>
     <string name="restore_original_done">The original photo was restored</string>
+    <string name="save_replace_needs_11">Replacing the original needs Android 11 or later: a copy was saved.</string>
 </resources>

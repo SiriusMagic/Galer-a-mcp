@@ -29,7 +29,7 @@
     <string name="album_camera">Cámara</string>
     <string name="album_videos">Videos</string>
     <string name="album_screenshots">Capturas de pantalla</string>
-    <string name="privacy_text">Tus fotos no salen del teléfono. Sin anuncios ni copias en la nube. Solo si enciendes la conexión con Arka (Gateway Hub), tu IA puede consultar datos de tus fotos (nunca las imágenes) dentro del teléfono. La edición se calcula en el teléfono, sin modelos descargados. Antes de reemplazar una foto editada, Luma guarda el original en su carpeta privada para poder restaurarlo; se borra con la app.</string>
+    <string name="privacy_text">Tus fotos no salen del teléfono. Sin anuncios ni copias en la nube. Solo si enciendes la conexión con Arka (Gateway Hub), tu IA puede consultar datos de tus fotos (nunca las imágenes), crear copias editadas y pedir mover fotos o restaurar un original; mover y restaurar siempre esperan tu confirmación en el teléfono, y tu IA no puede reemplazar ni eliminar fotos. La edición se calcula en el teléfono, sin modelos descargados. Antes de reemplazar una foto, Luma guarda el original en su carpeta privada para poder restaurarlo; se borra con la app.</string>
     <plurals name="selected">
         <item quantity="one">%d seleccionada</item>
         <item quantity="many">%d seleccionadas</item>
@@ -420,4 +420,5 @@
     <string name="erase_lasso">Rodear</string>
     <string name="restore_original">Restaurar original</string>
     <string name="restore_original_done">Se restauró la foto original</string>
+    <string name="save_replace_needs_11">Reemplazar el original necesita Android 11 o superior: se guardó una copia.</string>
 </resources>

@@ -54,6 +54,9 @@ class MainActivity : FragmentActivity() {
         val writer = MediaWriter(this)
         val vault = Vault(this, writer)
         val albumSettings = AlbumSettings(this)
+        albumSettings.migrateSaveMode(updated = runCatching {
+            packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime < it.lastUpdateTime }
+        }.getOrDefault(false))
         val maker = Maker(this, writer)
         val placeIndex = PlaceIndex(this)
         McpMode.load(this)
@@ -163,7 +166,7 @@ class MainActivity : FragmentActivity() {
                             }
                             true
                         } else {
-                            if (mode == SaveMode.REPLACE) say(getString(R.string.save_replace_only_jpeg))
+                            if (mode == SaveMode.REPLACE) say(getString(if (Build.VERSION.SDK_INT < 30) R.string.save_replace_needs_11 else R.string.save_replace_only_jpeg))
                             val folder = writer.saveEdited(item, picture)
                             if (mode != SaveMode.REPLACE) say(if (folder != null) getString(R.string.edit_saved, folder) else getString(R.string.edit_save_failed))
                             if (folder != null) reload()
