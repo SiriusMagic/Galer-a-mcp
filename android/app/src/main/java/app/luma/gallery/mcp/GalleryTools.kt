@@ -44,6 +44,15 @@ interface GalleryData {
     /** The text of a QR code in a photo, null when it has none. */
     suspend fun readQr(item: Media): String? = null
     suspend fun cropIdeas(item: Media, ratio: Float?): List<Pair<app.luma.gallery.edit.Box, Float>> = emptyList()
+    /** The photos whose original Luma kept before replacing them («Restaurar original»). */
+    fun originals(): Set<String> = emptySet()
+    /**
+     * Asks the person on the phone to put [item]'s kept original back (Android's write confirmation first).
+     * False when no original is kept. Nothing is restored here.
+     */
+    fun askRestore(item: Media): Boolean = false
+    /** The photo looked at on the phone (light, clipping, colour cast, what «Auto» would do, faces); null if unreadable. */
+    suspend fun analyze(item: Media): app.luma.gallery.edit.PhotoLook? = null
 }
 
 /** A new file an AI asked for. */
@@ -101,7 +110,7 @@ object GalleryTools {
             schema("id" to str("Photo id"), "favorite" to JSONObject().put("type", "boolean"), required = listOf("id", "favorite"))),
     )
 
-    val all: List<Tool> get() = base + StudioTools.all + AlbumTools.all
+    val all: List<Tool> get() = base + StudioTools.all + AlbumTools.all + EditTools.all
 
     fun available(access: Access) = all.filter { !it.write || access == Access.WRITE }
 
@@ -111,6 +120,7 @@ object GalleryTools {
         val media = data.media()
         if (StudioTools.all.any { it.name == name }) return StudioTools.call(name, args, media, data)
         if (AlbumTools.all.any { it.name == name }) return AlbumTools.call(name, args, media, data)
+        if (EditTools.all.any { it.name == name }) return EditTools.call(name, args, media, data)
         return when (name) {
             "gallery_search" -> {
                 val query = args.optString("query").trim().take(200).ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "query is required.") }

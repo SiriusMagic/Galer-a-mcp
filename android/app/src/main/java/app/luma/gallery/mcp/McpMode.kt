@@ -62,6 +62,17 @@ object McpMode {
     /** The next move waiting for the person, if any. */
     fun nextMove(): MoveRequest? = synchronized(waiting) { waiting.removeFirstOrNull() }
 
+    /** Photos whose kept original an AI asked to restore: each waits for Android's confirmation on the phone. */
+    private val restores = ArrayDeque<Media>()
+
+    /** Told when a restore is waiting; Luma's screen then asks Android's confirmation. */
+    var onRestoreWaiting: () -> Unit = {}
+
+    fun askRestore(item: Media) { synchronized(restores) { restores.addLast(item) }; onRestoreWaiting() }
+
+    /** The next restore waiting for the person, if any. */
+    fun nextRestore(): Media? = synchronized(restores) { restores.removeFirstOrNull() }
+
     /** The real gallery: read fresh for each call (cached for 30 s), favorites shared with the screen. */
     private class AppData(private val context: Context) : GalleryData {
         private val source = MediaStoreSource(context)
@@ -81,6 +92,16 @@ object McpMode {
         }
         override suspend fun cropIdeas(item: Media, ratio: Float?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             maker.thumbnail(item, 600)?.let { app.luma.gallery.edit.Render.suggestCrops(it, ratio).map { i -> i.box to i.score } }.orEmpty()
+        }
+        override fun originals() = writer.originals.keys()
+        override fun askRestore(item: Media): Boolean {
+            if (!writer.originals.has(item.key)) return false
+            McpMode.askRestore(item); return true
+        }
+        override suspend fun analyze(item: Media) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { app.luma.gallery.edit.Render.load(context.contentResolver, item.uri, 1600) }.getOrNull()?.let { b ->
+                app.luma.gallery.edit.Looks.analyze(app.luma.gallery.edit.Render.pixels(b), b.width, b.height, app.luma.gallery.edit.Render.faces(b))
+            }
         }
         override suspend fun trash() = if (android.os.Build.VERSION.SDK_INT >= 30) source.load(trashed = true) else emptyList()
         override fun albumPrefs() = albums.read()

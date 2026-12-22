@@ -16,7 +16,10 @@ import app.luma.gallery.data.Transition
 import app.luma.gallery.edit.CollageLayout
 import app.luma.gallery.edit.Collages
 import app.luma.gallery.edit.EditOps
+import app.luma.gallery.edit.AdjustKind
 import app.luma.gallery.edit.Filter
+import app.luma.gallery.edit.MosaicStyle
+import app.luma.gallery.edit.TextTemplate
 import app.luma.gallery.edit.Gif
 import app.luma.gallery.edit.ScanMode
 import app.luma.gallery.mcp.GalleryTools.Tool
@@ -62,11 +65,17 @@ object StudioTools {
             schema("limit" to int("Max results (default 20)", 50))),
         Tool("gallery_memories", "The memories Luma builds: on this day, months, seasons and weekends with many photos.", false, schema()),
         Tool("gallery_filters", "The editor's filters (for gallery_edit_apply) and the collage layouts.", false, schema()),
-        Tool("gallery_edit_apply", "Saves an edited COPY of a photo next to it (the original is untouched). ops, in order: " +
-            "{op:filter,name}, {op:adjust,brightness,contrast,saturation,warmth (-1..1)}, {op:rotate,turns}, {op:flip}, " +
-            "{op:crop,left,top,right,bottom (0..1)}, {op:watermark,content:stamp|date|custom,place,text}, {op:enhance}, {op:sharpen}, " +
-            "{op:erase_mask,boxes:[{left,top,right,bottom}]} (rebuilt from the surroundings, no AI), {op:upscale} (×2, smooth scaling), " +
-            "{op:expand,ratio:'1:1'|'4:5'|'9:16'|'16:9'|'more'} (bigger canvas, borders mirrored).", true,
+        Tool("gallery_edit_apply", "Saves an edited COPY of a photo next to it (the original is never replaced or deleted). " +
+            "ops, in order: {op:filter,name,strength 0..1}, {op:adjust, any of ${AdjustKind.entries.joinToString { it.key }} " +
+            "(auto, denoise, clarity, sharpness, vignette 0..1; the rest -1..1)}, {op:auto_adjust,strength} (auto levels and white balance), " +
+            "{op:rotate,turns}, {op:flip}, {op:straighten,degrees -45..45}, {op:crop,left,top,right,bottom (0..1)}, " +
+            "{op:watermark,content:stamp|date|custom,place,text,with_place}, {op:enhance}, {op:sharpen}, " +
+            "{op:erase_mask,boxes:[{left,top,right,bottom}],polygons:[[{x,y}...]]} (rebuilt from the surroundings by fast marching, no AI model), " +
+            "{op:blur_background,f_number 1..16,x,y} (subject = faces found by Android, else an oval at x,y), " +
+            "{op:mosaic,boxes,style:${MosaicStyle.entries.joinToString("|") { it.key }},color:#RRGGBB}, " +
+            "{op:text,text,x,y,size,color,bold,italic,shadow,template:${TextTemplate.entries.joinToString("|") { it.key }}}, " +
+            "{op:upscale} (×2, smooth scaling), {op:expand,ratio:'1:1'|'4:5'|'9:16'|'16:9'|'more'} (bigger canvas, borders mirrored). " +
+            "gallery_edit_options lists every name and range.", true,
             schema(ID, "ops" to arr("Steps", JSONObject().put("type", "object")), required = listOf("id", "ops"))),
         Tool("gallery_collage", "Makes a new collage image (album Collages) from 2–9 photos in a layout from gallery_filters.", true,
             schema("ids" to arr("Photo ids, in order"), "layout" to str("Layout name; default the first that fits"), required = listOf("ids"))),
