@@ -1,3 +1,92 @@
+# Luma 1.1.0: editor completo y «IA» local sin modelos
+
+Todo se calcula en el teléfono con código propio: sin internet, sin modelos de IA descargados ni incluidos y sin
+librerías nuevas. La única ayuda del sistema es el detector de caras que trae Android (`android.media.FaceDetector`).
+Mismo `applicationId` y misma firma que 1.0.0 (certificado SHA-256 `63c0404f…f986cd`, comprobado con `apksigner`):
+se instala encima, sin desinstalar. Permisos sin cambios.
+
+**Editar › Ajustes** (de 4 a 15 controles). Auto (con intensidad), Exposición, Brillo, Contraste, Luces, Sombras,
+Punto negro, Saturación, Intensidad (vibrance), Calidez, Tono (verde ↔ magenta), Ruido, Definición, Nitidez y Viñeta.
+Matemáticas propias en `edit/Tone`: la exposición multiplica la luz en espacio lineal (±2 pasos), luces y sombras son
+una curva según el brillo de cada píxel que conserva el color, la intensidad sube más los colores apagados, ruido es
+un desenfoque que respeta los bordes, definición y nitidez son máscaras de enfoque de radio grande y pequeño, y la
+viñeta oscurece hacia las esquinas. Los controles que son una matriz de color se ven al momento; los demás se
+calculan sobre una copia pequeña mientras deslizas.
+- **Auto:** niveles automáticos por canal (el 0,5 % más oscuro a negro, el más claro a blanco) y balance de blancos
+  «mundo gris», con intensidad de 0 a 100.
+
+**Filtros:** deslizador de **intensidad** (0–100) para los 22 filtros.
+
+**Recortar:** formas **Original**, **3:2** y **2:3** además de las de antes; las formas fijas se agrandan o achican
+desde una esquina sin perder la forma. Regla de **enderezar** de −45° a +45°: la foto crece lo justo para que no
+quede ninguna esquina vacía.
+
+**Comparar y restaurar.** Mantener pulsado el botón de comparar enseña la foto como se abrió. «Restaurar el original»
+vuelve a ella dentro del editor (se puede deshacer). Y si una edición **reemplazó** la foto (siempre con la
+confirmación de Android), Luma guarda antes el original en su carpeta privada: visor › ⋮ › **«Restaurar original»**
+lo devuelve, otra vez con la confirmación de Android. Se guardan como mucho 40 originales y 300 MB; los más antiguos
+se olvidan.
+
+**Guardar:** de fábrica, **copia nueva**. «Reemplazar original» solo si lo eliges en Ajustes › Galería (o «Preguntar»),
+y siempre tras la confirmación de Android. Nunca se sobrescribe en silencio.
+
+**Mosaico:** seis estilos (cuadros, cuadros grandes, desenfoque y tres patrones propios: rayas, lunares y cuadritos,
+en el color elegido) y **borrador**.
+
+**Texto:** negrita, cursiva y sombra, y seis plantillas propias (Simple, Etiqueta, Contorno, Brillo, Franja y
+Máquina).
+
+**Marca de agua:** «Añadir lugar» pone las coordenadas GPS de la foto (sin nombres de ciudad: eso necesitaría
+internet). Solo aparece si la foto tiene GPS y Luma tiene el permiso de ubicación de las fotos.
+
+**Quitar objetos** (mejorado): se pinta encima o se **rodea** el objeto con el dedo, y el hueco se reconstruye con el
+método de *fast marching* de Telea (2004), escrito en Luma (`edit/Inpaint`), en vez de la difusión de 1.0. En zonas
+grandes trabaja sobre una copia reducida de la parte afectada. Va bien con cables, manchas o cosas pequeñas sobre
+fondos lisos o suaves; no inventa textura.
+
+**Desenfoque** (retrato o fondo, nuevo apartado). Al abrirlo busca caras con el detector de Android; el sujeto es un
+óvalo por cabeza y hombros, o el que eliges tocando la foto, y se puede **pintar** o **quitar** del sujeto con el dedo.
+El borde se suaviza y el fondo se desenfoca según el **número f** (f/1 a f/16): menos cerca del sujeto y más lejos, y
+sin que los colores del sujeto se salgan al fondo. No es segmentación por IA: en pelo o bordes finos hay que ayudar con
+el pincel.
+
+**Herramientas MCP nuevas** (R = solo lee; W = token de escritura). Ninguna reemplaza ni borra una foto.
+- `gallery_edit_options` (R): todo lo que acepta `gallery_edit_apply` (operaciones, rangos de cada ajuste, filtros,
+  formas, estilos de mosaico, plantillas de texto, números f).
+- `gallery_edit_analyze` (R): mira la foto en el teléfono y responde solo con números (luz media, sombras y luces
+  quemadas, contraste, dominante de color, qué haría «Auto», caras) y pistas (`dark`, `low_contrast`, `color_cast`,
+  `portrait`…). La imagen no sale.
+- `gallery_edit_originals` (R): fotos cuyo original guardó Luma antes de reemplazarlas.
+- `gallery_edit_restore` (W): **solo pide** restaurar el original; Android pregunta en el teléfono antes de escribir
+  nada.
+- `gallery_edit_apply` (W, siempre copia nueva) acepta además: `adjust` con los 15 controles, `filter` con `strength`,
+  `auto_adjust`, `straighten`, `erase_mask` con `polygons` (Telea), `blur_background` (`f_number`, punto de foco
+  opcional), `mosaic` (cajas y estilo), `text` (estilo y plantilla) y `watermark` con `with_place`.
+
+**Intenciones en Arka** (frases de ejemplo):
+- «¿Qué le pasa a esta foto?» / «¿Está oscura la foto i123?» → `gallery_edit_analyze`.
+- «Arregla la luz de esta foto» → `gallery_edit_apply` con `auto_adjust`.
+- «Sube la exposición y pon una viñeta» → `gallery_edit_apply` con `adjust`.
+- «Ponle el filtro Noir a la mitad» → `filter` con `strength: 0.5`.
+- «Endereza la foto 3 grados» → `straighten`.
+- «Desenfoca el fondo como en modo retrato» → `blur_background`.
+- «Borra el cable de arriba a la izquierda» → `erase_mask` con cajas o polígonos.
+- «Tapa la matrícula con mosaico» → `mosaic`.
+- «Escribe "Feliz cumpleaños" abajo en una etiqueta» → `text` con `template: box`.
+- «¿Qué fotos puedo devolver a como estaban?» → `gallery_edit_originals`.
+- «Devuelve la foto original» → `gallery_edit_restore` (la persona confirma en el teléfono).
+- «¿Qué ajustes puedo pedir?» → `gallery_edit_options`.
+- Sin herramienta propia: comparar (es mantener pulsado en pantalla, no tiene sentido sin verla) y los gestos de
+  recorte con forma fija (Arka recorta con `crop` dando las fracciones).
+
+**Pruebas:** 182 (antes 154), todas pasan; las nuevas cubren las matemáticas sobre `IntArray`/`FloatArray`
+(`EditMathTest`), el editor y el dibujo (`EditOneOneTest`) y las herramientas MCP (`McpEditToolsTest`).
+
+**Sin probar en un teléfono real** (solo pruebas con Robolectric en el ordenador): el detector de caras de Android
+(en las pruebas no encuentra ninguna), la velocidad de los ajustes de píxel, del desenfoque y de quitar objetos con
+fotos de 2560 px, el aspecto de las plantillas de texto con las fuentes del teléfono, y el flujo completo de
+reemplazar y restaurar el original con la confirmación de Android.
+
 # Luma 1.0.0: herramientas para organizar, editar y crear
 
 Todo se calcula en el teléfono con código propio: sin internet y sin modelos de IA. Las únicas librerías nuevas son
