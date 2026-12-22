@@ -5,13 +5,26 @@ package app.luma.gallery.edit
  * and Compose's use: R' = a·R + b·G + c·B + d·A + e, colours 0..255). Pure, with tests.
  */
 
-/** «Ajustes»: each from -1 to 1 (0 = untouched). */
-data class Adjust(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f) {
+/**
+ * «Ajustes». The first four (and [exposure], [highlights], [shadows], [blacks], [vibrance], [tint]) go from -1 to 1;
+ * [denoise], [clarity], [sharpness], [vignette] and [auto] from 0 to 1. 0 = untouched.
+ */
+data class Adjust(val brightness: Float = 0f, val contrast: Float = 0f, val saturation: Float = 0f, val warmth: Float = 0f,
+    val exposure: Float = 0f, val highlights: Float = 0f, val shadows: Float = 0f, val blacks: Float = 0f,
+    val vibrance: Float = 0f, val tint: Float = 0f, val denoise: Float = 0f, val clarity: Float = 0f,
+    val sharpness: Float = 0f, val vignette: Float = 0f, val auto: Float = 0f) {
     val untouched get() = this == Adjust()
+    /** True when some slider needs the pixels themselves ([Tone]); the rest is a colour matrix. */
+    val needsPixels get() = copy(brightness = 0f, contrast = 0f, saturation = 0f, warmth = 0f, tint = 0f) != Adjust()
 }
 
-/** The sliders of «Ajustes», in order. */
-enum class AdjustKind { BRIGHTNESS, CONTRAST, SATURATION, WARMTH }
+/** The sliders of «Ajustes», in order; [min] is -1 (both ways) or 0 (only up). [key] is the name the MCP tools use. */
+enum class AdjustKind(val min: Float, val key: String) {
+    AUTO(0f, "auto"), EXPOSURE(-1f, "exposure"), BRIGHTNESS(-1f, "brightness"), CONTRAST(-1f, "contrast"),
+    HIGHLIGHTS(-1f, "highlights"), SHADOWS(-1f, "shadows"), BLACKS(-1f, "blacks"), SATURATION(-1f, "saturation"),
+    VIBRANCE(-1f, "vibrance"), WARMTH(-1f, "warmth"), TINT(-1f, "tint"), DENOISE(0f, "denoise"), CLARITY(0f, "clarity"),
+    SHARPNESS(0f, "sharpness"), VIGNETTE(0f, "vignette")
+}
 
 /** «Filtros»: Luma's own, each a colour matrix made from the primitives below (names and values are Luma's). */
 enum class Filter { NONE, VIVID, MONO, SEPIA, COOL, WARM, VINTAGE, NOIR,
@@ -20,21 +33,30 @@ enum class Filter { NONE, VIVID, MONO, SEPIA, COOL, WARM, VINTAGE, NOIR,
 object ColorMath {
     val IDENTITY = floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
 
-    fun get(adjust: Adjust, kind: AdjustKind) = when (kind) {
-        AdjustKind.BRIGHTNESS -> adjust.brightness; AdjustKind.CONTRAST -> adjust.contrast
-        AdjustKind.SATURATION -> adjust.saturation; AdjustKind.WARMTH -> adjust.warmth
+    fun get(a: Adjust, kind: AdjustKind) = when (kind) {
+        AdjustKind.AUTO -> a.auto; AdjustKind.EXPOSURE -> a.exposure; AdjustKind.BRIGHTNESS -> a.brightness
+        AdjustKind.CONTRAST -> a.contrast; AdjustKind.HIGHLIGHTS -> a.highlights; AdjustKind.SHADOWS -> a.shadows
+        AdjustKind.BLACKS -> a.blacks; AdjustKind.SATURATION -> a.saturation; AdjustKind.VIBRANCE -> a.vibrance
+        AdjustKind.WARMTH -> a.warmth; AdjustKind.TINT -> a.tint; AdjustKind.DENOISE -> a.denoise
+        AdjustKind.CLARITY -> a.clarity; AdjustKind.SHARPNESS -> a.sharpness; AdjustKind.VIGNETTE -> a.vignette
     }
 
-    fun set(adjust: Adjust, kind: AdjustKind, value: Float): Adjust {
-        val v = value.coerceIn(-1f, 1f)
+    /** [a] with [kind] set to [value], kept inside its range. */
+    fun set(a: Adjust, kind: AdjustKind, value: Float): Adjust {
+        val v = value.coerceIn(kind.min, 1f)
         return when (kind) {
-            AdjustKind.BRIGHTNESS -> adjust.copy(brightness = v); AdjustKind.CONTRAST -> adjust.copy(contrast = v)
-            AdjustKind.SATURATION -> adjust.copy(saturation = v); AdjustKind.WARMTH -> adjust.copy(warmth = v)
+            AdjustKind.AUTO -> a.copy(auto = v); AdjustKind.EXPOSURE -> a.copy(exposure = v); AdjustKind.BRIGHTNESS -> a.copy(brightness = v)
+            AdjustKind.CONTRAST -> a.copy(contrast = v); AdjustKind.HIGHLIGHTS -> a.copy(highlights = v); AdjustKind.SHADOWS -> a.copy(shadows = v)
+            AdjustKind.BLACKS -> a.copy(blacks = v); AdjustKind.SATURATION -> a.copy(saturation = v); AdjustKind.VIBRANCE -> a.copy(vibrance = v)
+            AdjustKind.WARMTH -> a.copy(warmth = v); AdjustKind.TINT -> a.copy(tint = v); AdjustKind.DENOISE -> a.copy(denoise = v)
+            AdjustKind.CLARITY -> a.copy(clarity = v); AdjustKind.SHARPNESS -> a.copy(sharpness = v); AdjustKind.VIGNETTE -> a.copy(vignette = v)
         }
     }
 
+    /** The part of «Ajustes» that is a colour matrix: brightness, contrast, saturation, warmth and tint (green ↔ magenta). */
     fun adjust(a: Adjust): FloatArray =
-        concat(concat(concat(brightness(a.brightness * 70f), contrast(1f + a.contrast * 0.8f)), saturation(1f + a.saturation)), warmth(a.warmth * 30f))
+        chain(brightness(a.brightness * 70f), contrast(1f + a.contrast * 0.8f), saturation(1f + a.saturation), warmth(a.warmth * 30f),
+            tint(a.tint * 14f, -a.tint * 22f, a.tint * 14f))
 
     fun filter(f: Filter): FloatArray = when (f) {
         Filter.NONE -> IDENTITY
@@ -65,8 +87,42 @@ object ColorMath {
     /** [steps] one after the other. */
     private fun chain(vararg steps: FloatArray) = steps.reduce(::concat)
 
-    /** Adjust first, then the filter on top. */
-    fun combined(adjust: Adjust, filter: Filter): FloatArray = concat(adjust(adjust), filter(filter))
+    /** [f] at [strength] (0 = untouched, 1 = full): each number moved that far from the identity. */
+    fun filter(f: Filter, strength: Float): FloatArray {
+        val s = strength.coerceIn(0f, 1f)
+        val full = filter(f)
+        return FloatArray(20) { IDENTITY[it] + (full[it] - IDENTITY[it]) * s }
+    }
+
+    /** Adjust first, then the filter on top at [strength]. */
+    fun combined(adjust: Adjust, filter: Filter, strength: Float = 1f): FloatArray = concat(adjust(adjust), filter(filter, strength))
+
+    /**
+     * «Auto» with intensity: each channel stretched so its darkest 0.5 % is black and brightest 0.5 % white (auto
+     * levels, at most ×2.5), then the channels balanced so their averages meet (grey world white balance, each gain
+     * 0.8..1.25). [r], [g], [b] count the pixels of each value 0..255; [strength] 0..1 moves from untouched to all of it.
+     */
+    fun autoLevels(r: IntArray, g: IntArray, b: IntArray, strength: Float = 1f): FloatArray {
+        val total = r.sum().takeIf { it > 0 } ?: return IDENTITY
+        fun pct(hist: IntArray, p: Double): Int { var sum = 0L; for (i in 0..255) { sum += hist[i]; if (sum >= total * p) return i }; return 255 }
+        fun mean(hist: IntArray) = (0..255).sumOf { it.toLong() * hist[it] }.toFloat() / total
+        val scale = FloatArray(3); val offset = FloatArray(3); val after = FloatArray(3)
+        listOf(r, g, b).forEachIndexed { c, hist ->
+            val lo = pct(hist, 0.005); val hi = pct(hist, 0.995)
+            scale[c] = if (hi - lo < 8) 1f else (255f / (hi - lo)).coerceAtMost(2.5f)
+            offset[c] = if (hi - lo < 8) 0f else -lo * scale[c]
+            after[c] = (mean(hist) * scale[c] + offset[c]).coerceIn(1f, 255f)
+        }
+        val grey = (after[0] + after[1] + after[2]) / 3f
+        val gain = FloatArray(3) { (grey / after[it]).coerceIn(0.8f, 1.25f) }
+        val s = strength.coerceIn(0f, 1f)
+        val m = IDENTITY.copyOf()
+        for (c in 0..2) {
+            m[c * 5 + c] = 1f + (scale[c] * gain[c] - 1f) * s
+            m[c * 5 + 4] = offset[c] * gain[c] * s
+        }
+        return m
+    }
 
     /**
      * «Mejorar»: stretches the light so the darkest 1 % becomes black and the brightest 1 % white (at most ×2.2), with a
@@ -132,6 +188,14 @@ object Pixels {
         val h = IntArray(256)
         var i = 0
         while (i < pixels.size) { h[luma(pixels[i])]++; i += step }
+        return h
+    }
+
+    /** One histogram per channel (red, green, blue), looking at every [step]-th pixel. */
+    fun channelHistograms(pixels: IntArray, step: Int = 1): Array<IntArray> {
+        val h = Array(3) { IntArray(256) }
+        var i = 0
+        while (i < pixels.size) { val c = pixels[i]; h[0][(c shr 16) and 255]++; h[1][(c shr 8) and 255]++; h[2][c and 255]++; i += step }
         return h
     }
 

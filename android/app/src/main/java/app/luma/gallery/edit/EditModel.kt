@@ -11,7 +11,7 @@ import kotlin.math.sin
  */
 
 /** The editor's sections, in the order of the bottom bar. */
-enum class Tool { STUDIO, CROP, ADJUST, FILTERS, DRAW, MOSAIC, TEXT, WATERMARK, ERASE }
+enum class Tool { STUDIO, CROP, ADJUST, FILTERS, DRAW, MOSAIC, TEXT, WATERMARK, ERASE, BLUR }
 
 /** «Dibujar»: the eraser, free hand, dotted free hand, line, dashed line, arrow, oval and rectangle. */
 enum class Brush(val shape: Boolean) {
@@ -20,11 +20,18 @@ enum class Brush(val shape: Boolean) {
 
 data class Pt(val x: Float, val y: Float)
 
+/** «Mosaico»: small or big squares, a blur, or one of Luma's own patterns (stripes, dots, checks) in the chosen colour. */
+enum class MosaicStyle(val key: String) { PIXEL("pixel"), COARSE("coarse"), BLUR("blur"), STRIPES("stripes"), DOTS("dots"), CHECKS("checks") }
+
 /** One mark on the picture. [size] is a fraction of the picture's shorter side; [color] is 0xAARRGGBB. */
-data class Stroke(val brush: Brush, val color: Long, val size: Float, val points: List<Pt>)
+data class Stroke(val brush: Brush, val color: Long, val size: Float, val points: List<Pt>, val mosaic: MosaicStyle = MosaicStyle.PIXEL)
+
+/** «Texto»: Luma's own looks. PLAIN letters; BOX on a rounded label; OUTLINE hollow; GLOW with a halo; BANNER on a band across; TYPE typewriter. */
+enum class TextTemplate(val key: String) { PLAIN("plain"), BOX("box"), OUTLINE("outline"), GLOW("glow"), BANNER("banner"), TYPE("typewriter") }
 
 /** A text on the picture; [at] is its centre and [size] a fraction of the picture's shorter side. */
-data class TextItem(val text: String, val color: Long, val size: Float, val at: Pt)
+data class TextItem(val text: String, val color: Long, val size: Float, val at: Pt, val bold: Boolean = true, val italic: Boolean = false,
+    val shadow: Boolean = true, val template: TextTemplate = TextTemplate.PLAIN)
 
 /** A part of the picture (normalized). */
 data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -33,8 +40,12 @@ data class Box(val left: Float, val top: Float, val right: Float, val bottom: Fl
     companion object { val FULL = Box(0f, 0f, 1f, 1f) }
 }
 
-/** «Recortar»: the frame's shape. [ratio] is width / height (null = free). */
-enum class Aspect(val ratio: Float?) { FREE(null), SQUARE(1f), R4_3(4f / 3f), R3_4(3f / 4f), R16_9(16f / 9f), R9_16(9f / 16f) }
+/** «Recortar»: the frame's shape. [ratio] is width / height (null = free, or the photo's own for ORIGINAL). */
+enum class Aspect(val ratio: Float?) {
+    FREE(null), ORIGINAL(null), SQUARE(1f), R4_3(4f / 3f), R3_4(3f / 4f), R3_2(3f / 2f), R2_3(2f / 3f), R16_9(16f / 9f), R9_16(9f / 16f);
+    /** width / height on a [w]×[h] photo; null only for FREE. */
+    fun ratioFor(w: Int, h: Int): Float? = if (this == ORIGINAL) w.toFloat() / h else ratio
+}
 
 object EditRules {
     /** The five thicknesses of the slider (a fraction of the shorter side); the middle one is chosen at first. */
@@ -94,7 +105,7 @@ object EditRules {
 
     /** The biggest centred frame of [aspect] inside a picture of [w]×[h] pixels (normalized). */
     fun frame(aspect: Aspect, w: Int, h: Int): Box {
-        val ratio = aspect.ratio ?: return Box.FULL
+        val ratio = aspect.ratioFor(w, h) ?: return Box.FULL
         val picture = w.toFloat() / h
         return if (ratio > picture) { val hh = picture / ratio; Box(0f, (1 - hh) / 2, 1f, (1 + hh) / 2) }
             else { val ww = ratio / picture; Box((1 - ww) / 2, 0f, (1 + ww) / 2, 1f) }
@@ -109,6 +120,46 @@ object EditRules {
             2 -> box.copy(right = x.coerceAtLeast(box.left + min), bottom = y.coerceAtLeast(box.top + min))
             else -> box.copy(left = x.coerceAtMost(box.right - min), bottom = y.coerceAtLeast(box.top + min))
         }
+    }
+
+    /**
+     * Moves one corner of a frame whose shape is fixed: the opposite corner stays, the size follows the finger and
+     * the shape stays [ratio] (width / height in pixels) on a [w]×[h] picture, inside it and at least [min] wide.
+     */
+    fun dragCornerLocked(box: Box, corner: Int, p: Pt, ratio: Float, w: Int, h: Int, min: Float = 0.08f): Box {
+        val ox = if (corner == 0 || corner == 3) box.right else box.left
+        val oy = if (corner == 0 || corner == 1) box.bottom else box.top
+        val sx = if (corner == 0 || corner == 3) -1f else 1f; val sy = if (corner == 0 || corner == 1) -1f else 1f
+        val rn = ratio * h / w                                  // width / height in normalized units
+        val roomW = if (sx < 0) ox else 1f - ox; val roomH = if (sy < 0) oy else 1f - oy
+        var bw = maxOf(kotlin.math.abs(p.x - ox), kotlin.math.abs(p.y - oy) * rn)
+        bw = bw.coerceAtMost(minOf(roomW, roomH * rn)).coerceAtLeast(minOf(min, roomW, roomH * rn))
+        val bh = bw / rn
+        val x2 = ox + sx * bw; val y2 = oy + sy * bh
+        return Box(minOf(ox, x2), minOf(oy, y2), maxOf(ox, x2), maxOf(oy, y2))
+    }
+
+    /** «Enderezar»: the limits of the ruler, in degrees. */
+    const val MAX_STRAIGHTEN = 45f
+
+    /**
+     * How much a [w]×[h] picture turned by [degrees] must grow so the same frame has no empty corners:
+     * max(cos + (h / w)·sin, (w / h)·sin + cos) of the angle.
+     */
+    fun straightenScale(w: Int, h: Int, degrees: Float): Float {
+        val a = Math.toRadians(kotlin.math.abs(degrees.coerceIn(-MAX_STRAIGHTEN, MAX_STRAIGHTEN)).toDouble())
+        val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        return maxOf(c + h.toFloat() / w * s, w.toFloat() / h * s + c)
+    }
+
+    /** The side of a mosaic square for [style] (COARSE is bigger); patterns use it as their tile. */
+    fun mosaicCell(shortSide: Int, size: Float, style: MosaicStyle): Int =
+        if (style == MosaicStyle.COARSE) (mosaicCell(shortSide, size) * 2.5f).toInt() else mosaicCell(shortSide, size)
+
+    /** Black or white, whichever reads better on [color] (0xAARRGGBB); for a text label. */
+    fun onColor(color: Long): Long {
+        val c = color.toInt()
+        return if (Pixels.luma(c) > 150) 0xFF111111 else 0xFFFFFFFF
     }
 
     /** Moves the whole frame by ([dx], [dy]) without leaving the picture. */

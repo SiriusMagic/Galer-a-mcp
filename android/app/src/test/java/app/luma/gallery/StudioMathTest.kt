@@ -12,7 +12,7 @@ import app.luma.gallery.edit.ColorMath
 import app.luma.gallery.edit.DocScan
 import app.luma.gallery.edit.EditOp
 import app.luma.gallery.edit.EditOps
-import app.luma.gallery.edit.Fill
+import app.luma.gallery.edit.Inpaint
 import app.luma.gallery.edit.Filter
 import app.luma.gallery.edit.Gif
 import app.luma.gallery.edit.Mark
@@ -103,14 +103,14 @@ class StudioMathTest {
         assertTrue(DocScan.otsu(IntArray(256).also { it[40] = 50; it[240] = 50 }) in 40..239)
     }
 
-    @Test fun fillRebuildsThePaintedSpot() {
+    @Test fun fillRebuildsThePaintedSpot() {  // 1.1: «Quitar objetos» moved from diffusion to Telea's fast marching
         val w = 20; val h = 20
         val px = IntArray(w * h) { grey(200) }
         val mask = BooleanArray(w * h) { i -> i % w in 8..11 && i / w in 8..11 }
         mask.indices.filter { mask[it] }.forEach { px[it] = 0xFFFF0000.toInt() }
-        val out = Fill.fill(px, w, h, mask)
+        val out = Inpaint.fill(px, w, h, mask)
         assertTrue(mask.indices.filter { mask[it] }.all { out[it] == grey(200) })
-        assertArrayEquals(px, Fill.fill(px, w, h, BooleanArray(w * h)))
+        assertArrayEquals(px, Inpaint.fill(px, w, h, BooleanArray(w * h)))
     }
 
     @Test fun gifIsValidAndItsPixelsComeBack() {

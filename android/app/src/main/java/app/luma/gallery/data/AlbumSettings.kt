@@ -39,10 +39,13 @@ class AlbumSettings(context: Context) {
         get() = prefs.getBoolean("widget.on", true)
         set(value) = prefs.edit { putBoolean("widget.on", value) }
 
-    /** «Cómo guardar» after editing (null: ask each time until the person ticks «Recordar»). */
+    /**
+     * «Cómo guardar» after editing: a new copy until the person chooses otherwise in Ajustes (null: ask each time).
+     * The original is only ever replaced after Android's confirmation.
+     */
     var saveMode: SaveMode?
-        get() = prefs.getString("save.mode", null)?.let { runCatching { SaveMode.valueOf(it) }.getOrNull() }
-        set(value) = prefs.edit { if (value == null) remove("save.mode") else putString("save.mode", value.name) }
+        get() = SaveMode.read(prefs.getString("save.mode", null))
+        set(value) = prefs.edit { putString("save.mode", value?.name ?: SaveMode.ASK) }
 
     private fun JSONArray?.strings(): List<String> = this?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
 
@@ -50,4 +53,10 @@ class AlbumSettings(context: Context) {
 }
 
 /** After editing: a new copy next to the original, or the original replaced (Android asks first; JPEG only). */
-enum class SaveMode { COPY, REPLACE }
+enum class SaveMode { COPY, REPLACE;
+    companion object {
+        const val ASK = "ASK"
+        /** What was stored: nothing yet is a new copy; «ASK» asks each time. */
+        fun read(stored: String?): SaveMode? = when (stored) { null -> COPY; ASK -> null; else -> entries.firstOrNull { it.name == stored } ?: COPY }
+    }
+}
