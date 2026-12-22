@@ -228,6 +228,50 @@ class EditMathTest {
         assertTrue(OriginalRules.toDrop(kept, maxCount = 1, maxBytes = 10_000, keep = "i1").none { it == "i1" })
     }
 
+    @Test fun upscaleIsBicubicAndSharp() {
+        assertEquals(1f, app.luma.gallery.edit.Resample.kernel(0f), 1e-6f); assertEquals(0f, app.luma.gallery.edit.Resample.kernel(1f), 1e-6f)
+        assertEquals(0f, app.luma.gallery.edit.Resample.kernel(2.5f), 0f)
+        val flat = IntArray(16) { grey(77) }
+        assertTrue(app.luma.gallery.edit.Resample.upscale(flat, 4, 4, 8, 8).all { it == grey(77) })
+        val w = 20; val ramp = IntArray(w * 4) { grey(it % w * 12) }
+        val big = app.luma.gallery.edit.Resample.bicubic(ramp, w, 4, 40, 8)
+        assertTrue((1 until 38).all { r(big[it]) <= r(big[it + 1]) + 1 })            // the ramp stays a ramp
+        val edge = IntArray(w * 4) { if (it % w < 10) grey(60) else grey(180) }
+        val sharp = app.luma.gallery.edit.Resample.upscale(edge, w, 4, 40, 8)
+        assertTrue(sharp.slice(0 until 40).minOf { r(it) } < 60 && sharp.slice(0 until 40).maxOf { r(it) } > 180)   // edge contrast up
+    }
+
+    @Test fun cropsCanBeCentredOrDiagonalToo() {
+        val w = 48; val h = 48
+        val lum = IntArray(w * h)
+        for (y in 22..25) for (x in 22..25) lum[y * w + x] = 255
+        val e = app.luma.gallery.edit.Composition.energy(lum, w, h)
+        val centred = app.luma.gallery.edit.Composition.suggest(e, w, h, rules = listOf(app.luma.gallery.edit.CropRule.CENTER)).first().box
+        val cx = (24f / w - centred.left) / centred.width
+        assertEquals(0.5f, cx, 0.1f)
+        val many = app.luma.gallery.edit.Composition.suggestMany(e, w, h, listOf(null, 1f, 16f / 9f), perRule = 2)
+        assertEquals(3, many.size)
+        many.values.forEach { ideas -> assertEquals(app.luma.gallery.edit.CropRule.entries.toSet(), ideas.map { it.rule }.toSet()) }
+        assertTrue(many.getValue(1f).size >= 4)
+    }
+
+    @Test fun replacingKeepsTheOriginalFirst() {
+        val steps = ArrayList<String>()
+        OriginalRules.keepFirst(true, { steps += "keep" }) { steps += "write" }
+        assertEquals(listOf("keep", "write"), steps)
+        steps.clear()
+        assertTrue(runCatching { OriginalRules.keepFirst(true, { error("disk full") }) { steps += "write" } }.isFailure)
+        assertTrue(steps.isEmpty())                                                 // nothing written if keeping failed
+        OriginalRules.keepFirst(false, { steps += "keep" }) { steps += "write" }
+        assertEquals(listOf("write"), steps)
+    }
+
+    @Test fun updatingFromOneZeroKeepsAsking() {
+        assertEquals(SaveMode.ASK, SaveMode.migrate(null, updated = true))          // 1.0 asked each time: still asks
+        assertNull(SaveMode.migrate(null, updated = false))                          // new install: copy
+        assertNull(SaveMode.migrate("REPLACE", updated = true))                      // a choice made stays
+    }
+
     @Test fun editsAreSavedAsACopyUntilChosenOtherwise() {
         assertEquals(SaveMode.COPY, SaveMode.read(null))
         assertNull(SaveMode.read(SaveMode.ASK))

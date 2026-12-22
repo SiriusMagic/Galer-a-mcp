@@ -45,7 +45,8 @@ object AlbumTools {
         Tool("gallery_memory_remove", "Takes photos out of a memory from gallery_memories (they stay in the gallery), or puts them back.",
             true, schema("memory" to str("Memory id"), IDS, "back" to JSONObject().put("type", "boolean").put("description", "true = put back"),
                 required = listOf("memory", "ids"))),
-        Tool("gallery_crop_suggest", "Suggests up to 3 crops of a photo by the rule of thirds (where the photo has most detail; " +
+        Tool("gallery_crop_suggest", "Suggests up to 5 crops of a photo, each placing where the photo has most detail on a thirds point, " +
+            "in the middle or along a diagonal (rule: thirds|center|diagonal; " +
             "no AI). Each crop can be applied with gallery_edit_apply {op:crop}.", false,
             schema("id" to str("Photo id"), "ratio" to str("Shape like 1:1, 4:5, 16:9; default the photo's"), required = listOf("id"))),
         Tool("gallery_qr_read", "Reads the QR code in a photo, on the phone (no network): its text and kind (link, email, phone, wifi, text). " +
@@ -101,8 +102,8 @@ object AlbumTools {
             val ratio = args.optString("ratio").takeIf { it.isNotBlank() }?.let {
                 runCatching { app.luma.gallery.edit.EditOps.ratio(it) }.getOrElse { e -> throw ToolFailure("INVALID_ARGUMENT", e.message ?: "Bad ratio.") }
             }
-            val ideas = data.cropIdeas(item, ratio)
-            JSONObject().put("id", item.key).put("crops", JSONArray(ideas.map { (b, score) -> box(b).put("score", Math.round(score * 100) / 100.0) }))
+            val ideas = data.cropProposals(item, ratio)
+            JSONObject().put("id", item.key).put("crops", JSONArray(ideas.map { i -> box(i.box).put("score", Math.round(i.score * 100) / 100.0).put("rule", i.rule.name.lowercase()) }))
         }
         "gallery_qr_read" -> {
             val item = photo(media, args)

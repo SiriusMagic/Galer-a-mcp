@@ -44,6 +44,9 @@ interface GalleryData {
     /** The text of a QR code in a photo, null when it has none. */
     suspend fun readQr(item: Media): String? = null
     suspend fun cropIdeas(item: Media, ratio: Float?): List<Pair<app.luma.gallery.edit.Box, Float>> = emptyList()
+    /** «Encuadre sugerido» with its rule (thirds, centre, diagonal), best first; by default the thirds ones. */
+    suspend fun cropProposals(item: Media, ratio: Float?): List<app.luma.gallery.edit.CropIdea> =
+        cropIdeas(item, ratio).map { (b, s) -> app.luma.gallery.edit.CropIdea(b, s) }
     /** The photos whose original Luma kept before replacing them («Restaurar original»). */
     fun originals(): Set<String> = emptySet()
     /**

@@ -301,14 +301,15 @@ object Render {
         val photo = src.width.toFloat() / src.height
         // The small copy is not exactly the photo's shape: the crop's shape is kept as a share of the photo's.
         val a = aspect?.let { it / photo * (w.toFloat() / h) }
-        return Composition.suggest(Composition.energy(Composition.luminance(pixels(small)), w, h), w, h, a)
+        return Composition.suggest(Composition.energy(Composition.luminance(pixels(small)), w, h), w, h, a, count = 5, rules = CropRule.entries)
     }
 
-    /** «HD ×2»: twice the pixels (smooth scaling) and a touch of sharpness; not AI, it does not invent detail. */
+    /** «HD ×2»: twice the pixels (bicubic, [Resample]) and an unsharp mask; not AI, it does not invent detail. */
     fun upscale(src: Bitmap, maxSide: Int = 4096): Bitmap {
         val k = minOf(2f, maxSide.toFloat() / maxOf(src.width, src.height))
         if (k <= 1f) return sharpen(src, 0.35f)
-        return sharpen(src.scale((src.width * k).toInt(), (src.height * k).toInt(), filter = true), 0.35f)
+        val nw = (src.width * k).toInt(); val nh = (src.height * k).toInt()
+        return fromPixels(Resample.upscale(pixels(src), src.width, src.height, nw, nh), nw, nh)
     }
 
     /** The picture in squares of [cell] pixels, at [w]×[h]; the last one is kept, so the preview does not redo it each frame. */

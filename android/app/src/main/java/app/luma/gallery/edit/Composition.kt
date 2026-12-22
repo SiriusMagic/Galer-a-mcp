@@ -3,8 +3,11 @@ package app.luma.gallery.edit
 import kotlin.math.abs
 import kotlin.math.exp
 
-/** One suggested crop (fractions of the photo) and how well it follows the rule of thirds (higher is better). */
-data class CropIdea(val box: Box, val score: Float)
+/** How a crop places the detail: on a thirds point, in the middle, or along a diagonal. */
+enum class CropRule { THIRDS, CENTER, DIAGONAL }
+
+/** One suggested crop (fractions of the photo), how well it follows its [rule] (higher is better). */
+data class CropIdea(val box: Box, val score: Float, val rule: CropRule = CropRule.THIRDS)
 
 /**
  * «Encuadre sugerido» without AI: where the photo has the most detail (edges) is taken as what matters, and the crops
@@ -31,7 +34,7 @@ object Composition {
      * Up to [count] crops of shape [aspect] (width / height in pixels; null: the photo's own) over an [energy] map of
      * [w]×[h], best first, each clearly different from the ones before it.
      */
-    fun suggest(energy: FloatArray, w: Int, h: Int, aspect: Float? = null, count: Int = 3): List<CropIdea> {
+    fun suggest(energy: FloatArray, w: Int, h: Int, aspect: Float? = null, count: Int = 3, rules: List<CropRule> = listOf(CropRule.THIRDS)): List<CropIdea> {
         val total = energy.sum().takeIf { it > 0f } ?: return listOf(CropIdea(Box.FULL, 0f))
         val photo = w.toFloat() / h; val a = aspect ?: photo
         val ideas = mutableListOf<CropIdea>()
@@ -41,7 +44,7 @@ object Composition {
             if (fw > 1f || fh > 1f) continue
             for (i in 0..STEPS) for (j in 0..STEPS) {
                 val left = (1f - fw) * i / STEPS; val top = (1f - fh) * j / STEPS
-                ideas += CropIdea(Box(left, top, left + fw, top + fh), score(energy, w, h, total, left, top, fw, fh))
+                rules.forEach { r -> ideas += CropIdea(Box(left, top, left + fw, top + fh), score(energy, w, h, total, left, top, fw, fh, r), r) }
             }
         }
         val picked = mutableListOf<CropIdea>()
@@ -52,8 +55,21 @@ object Composition {
         return picked
     }
 
-    /** Half for how much detail stays in, half for how close that detail sits to the four thirds points of the crop. */
-    private fun score(e: FloatArray, w: Int, h: Int, total: Float, left: Float, top: Float, fw: Float, fh: Float): Float {
+    /**
+     * Several crops for each shape in [aspects] (null: the photo's own) and each rule (thirds, centre, diagonal):
+     * [perRule] per rule and shape, best first within each shape.
+     */
+    fun suggestMany(energy: FloatArray, w: Int, h: Int, aspects: List<Float?>, perRule: Int = 1): Map<Float?, List<CropIdea>> =
+        aspects.associateWith { a ->
+            CropRule.entries.flatMap { r -> suggest(energy, w, h, a, perRule, listOf(r)).filter { it.score > 0f } }.sortedByDescending { it.score }
+                .ifEmpty { listOf(CropIdea(Box.FULL, 0f)) }
+        }
+
+    /**
+     * Half for how much detail stays in, half for how close that detail sits to what [rule] asks: a thirds point,
+     * the middle of the crop, or one of its two diagonals.
+     */
+    private fun score(e: FloatArray, w: Int, h: Int, total: Float, left: Float, top: Float, fw: Float, fh: Float, rule: CropRule = CropRule.THIRDS): Float {
         var inside = 0f; var thirds = 0f
         val x0 = (left * w).toInt(); val x1 = ((left + fw) * w).toInt().coerceAtMost(w)
         val y0 = (top * h).toInt(); val y1 = ((top + fh) * h).toInt().coerceAtMost(h)
@@ -61,8 +77,13 @@ object Composition {
             val v = e[y * w + x]; if (v == 0f) continue
             inside += v
             val u = ((x + 0.5f) / w - left) / fw; val t = ((y + 0.5f) / h - top) / fh
-            val du = minOf(abs(u - 1f / 3), abs(u - 2f / 3)); val dt = minOf(abs(t - 1f / 3), abs(t - 2f / 3))
-            thirds += v * exp(-(du * du + dt * dt) / (2 * 0.08f * 0.08f))
+            val d2 = when (rule) {
+                CropRule.THIRDS -> { val du = minOf(abs(u - 1f / 3), abs(u - 2f / 3)); val dt = minOf(abs(t - 1f / 3), abs(t - 2f / 3)); du * du + dt * dt }
+                CropRule.CENTER -> (u - 0.5f) * (u - 0.5f) + (t - 0.5f) * (t - 0.5f)
+                // Distance to the nearer diagonal; the very middle is left to CENTER.
+                CropRule.DIAGONAL -> { val d = minOf(abs(u - t), abs(u + t - 1f)) / 1.4142f; d * d + if (abs(u - 0.5f) + abs(t - 0.5f) < 0.12f) 0.02f else 0f }
+            }
+            thirds += v * exp(-d2 / (2 * 0.08f * 0.08f))
         }
         if (inside == 0f) return 0f
         return 0.5f * inside / total + 0.5f * thirds / inside

@@ -90,6 +90,9 @@ object McpMode {
                 app.luma.gallery.data.Qr.read(app.luma.gallery.edit.Render.pixels(b), b.width, b.height)
             }
         }
+        override suspend fun cropProposals(item: Media, ratio: Float?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            maker.thumbnail(item, 600)?.let { app.luma.gallery.edit.Render.suggestCrops(it, ratio) }.orEmpty()
+        }
         override suspend fun cropIdeas(item: Media, ratio: Float?) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             maker.thumbnail(item, 600)?.let { app.luma.gallery.edit.Render.suggestCrops(it, ratio).map { i -> i.box to i.score } }.orEmpty()
         }
