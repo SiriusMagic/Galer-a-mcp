@@ -161,6 +161,8 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
     suspend fun overwrite(original: Media, picture: Bitmap): Boolean = withContext(Dispatchers.IO) {
         if (mime(original) != "image/jpeg") return@withContext false
         runCatching {
+            // The photo as it was is kept first, so «Restaurar original» can bring it back.
+            resolver.openInputStream(original.uri)?.use { originals.keep(original.key, it.readBytes()) }
             resolver.openOutputStream(original.uri, "wt").use { check(picture.compress(Bitmap.CompressFormat.JPEG, 95, requireNotNull(it))) }
             resolver.update(original.uri, ContentValues().apply {
                 put(MediaStore.MediaColumns.WIDTH, picture.width); put(MediaStore.MediaColumns.HEIGHT, picture.height)
@@ -168,6 +170,26 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
             true
         }.getOrDefault(false)
     }
+
+    /**
+     * «Restaurar original»: the bytes kept before Luma's first replace written back over [item] (Android already
+     * confirmed write access); then they are forgotten. False when there is nothing kept or it failed.
+     */
+    suspend fun restoreOriginal(item: Media): Boolean = withContext(Dispatchers.IO) {
+        val bytes = originals.read(item.key) ?: return@withContext false
+        runCatching {
+            resolver.openOutputStream(item.uri, "wt").use { requireNotNull(it).write(bytes) }
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth > 0) resolver.update(item.uri, ContentValues().apply {
+                put(MediaStore.MediaColumns.WIDTH, bounds.outWidth); put(MediaStore.MediaColumns.HEIGHT, bounds.outHeight)
+            }, null, null)
+            originals.forget(item.key)
+            true
+        }.getOrDefault(false)
+    }
+
+    val originals = Originals(context)
 
     fun mime(item: Media): String = resolver.getType(item.uri) ?: if (item.isVideo) "video/mp4" else "image/jpeg"
 

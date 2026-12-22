@@ -9,7 +9,6 @@ import android.util.Size
 import androidx.core.graphics.scale
 import app.luma.gallery.edit.CollageLayout
 import app.luma.gallery.edit.EditOp
-import app.luma.gallery.edit.ColorMath
 import app.luma.gallery.edit.Gif
 import app.luma.gallery.edit.Pt
 import app.luma.gallery.edit.Render
@@ -96,21 +95,30 @@ class Maker(private val context: Context, private val writer: MediaWriter) {
         var p = runCatching { Render.load(resolver, item.uri) }.getOrNull() ?: return@withContext null
         ops.forEach { op ->
             p = when (op) {
-                is EditOp.Colors -> Render.colors(p, ColorMath.combined(op.adjust, op.filter))
+                is EditOp.Colors -> Render.adjust(p, op.adjust, op.filter, op.strength)
+                is EditOp.Straighten -> Render.straighten(p, op.degrees)
                 is EditOp.Turn -> Render.crop(p, app.luma.gallery.edit.Box.FULL, op.quarterTurns, op.flip)
                 is EditOp.Crop -> Render.crop(p, op.box, 0, false)
-                is EditOp.Watermark -> Watermarks.words(op.mark, item.takenAt)?.let { words ->
+                is EditOp.Watermark -> Watermarks.words(op.mark, item.takenAt, place = if (op.mark.withPlace) placeOf(item) else null)?.let { words ->
                     val base = p; Render.on(base) { c, w, h -> Render.watermark(c, op.mark, words, w, h) }
                 } ?: p
                 EditOp.Enhance -> Render.enhance(p)
                 EditOp.Sharpen -> Render.sharpen(p)
-                is EditOp.Erase -> Render.fillBoxes(p, op.boxes)
+                is EditOp.Erase -> Render.fillBoxes(p, op.boxes, op.polygons)
+                is EditOp.Blur -> Render.bokeh(p, op.f, if (op.focus == null) Render.faces(p) else emptyList(), op.focus)
+                is EditOp.Mosaic -> Render.mosaicBoxes(p, op.boxes, op.style, op.color)
+                is EditOp.Text -> { val base = p; Render.on(base) { c, w, h -> Render.texts(c, listOf(op.item), w, h) } }
                 EditOp.Upscale -> Render.upscale(p)
                 is EditOp.Expand -> Render.expand(p, op.ratio)
             }
         }
         writer.saveEdited(item, p)
     }
+
+    /** Where [item] was taken, as coordinates text (only with the person's location permission), or null. */
+    fun placeOf(item: Media): String? =
+        ExifReader.read(resolver, item.uri, app.luma.gallery.MediaAccess.location(context))?.takeIf { it.hasLocation }
+            ?.let { ExifText.coordinates(it.latitude!!, it.longitude!!, digits = 3) }
 
     /** A small copy for previews (collage, scanner). */
     fun thumbnail(item: Media, side: Int = 900): Bitmap? = runCatching { resolver.loadThumbnail(item.uri, Size(side, side), null) }.getOrNull()
