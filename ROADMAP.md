@@ -30,19 +30,28 @@ Sin etiquetas de lo que aparece en la foto no hay con qué agruparlas.
 **Editor con IA que no entró en 1.1.0** (no hay internet ni forma de revisar licencias de pesos aquí; los modelos
 abiertos tendrían que revisar la licencia de sus pesos e ir incluidos, sin descargas):
 - **Ampliar con relleno generativo** (en la nube en otras apps): local solo con LaMa o MI-GAN; hoy se reflejan bordes.
-- **HD con IA / super-resolución:** Real-ESRGAN por mosaicos; hoy HD ×2 es escalado y nitidez.
+- **HD con IA / super-resolución:** Real-ESRGAN por mosaicos; hoy HD ×2 es bicúbico y máscara de enfoque.
 - **Arte con IA** (estilos, ropa, fondos): solo existe en la nube; como mucho, efectos clásicos (posterizado, boceto, óleo).
 - **Recortar el sujeto y desenfoque por segmentación:** MODNet o MobileSAM; hoy el sujeto son caras de Android u óvalo pintado.
 - **Desenfoque por profundidad:** Depth Anything V2 Small o MiDaS small.
 - **Quitar objetos generativo y «rodear» inteligente:** LaMa / MI-GAN para rellenar, MobileSAM o EfficientSAM para seleccionar; hoy Telea y polígono.
-- **Composición con detector de sujeto:** D-FINE o YuNet; hoy tercios sobre un mapa de detalle.
-- **Quitar destellos, sombras y reflejos:** sin método clásico fiable (sombras solo en el escáner).
+- **Composición con detector de sujeto:** D-FINE o YuNet; hoy el mapa de detalle con tercios, centro y diagonales.
+- **Quitar sombras en fotos (`deshadow`):** se puede hacer sin modelo (A, limitado): estimar la luz con un desenfoque
+  muy amplio y dividir, como ya hace el escáner con documentos. En fotos normales oscurece o aplana lo que no es
+  sombra, así que queda para una versión que pueda probarse con fotos reales en un teléfono.
+- **Quitar destellos y reflejos:** sin método clásico fiable; como mucho, marcarlos a mano y usar «Quitar objetos».
+- **Editor de memorias (portada, renombrar, filtro):** las memorias se calculan cada vez desde las fechas y no tienen
+  dónde guardar nombre, portada ni filtro propios; hace falta un almacén de memorias editadas (como el de álbumes) y
+  su herramienta MCP. Hoy se puede quitar fotos de una memoria y exportarla.
+- **Ampliar con giro y bordes libres:** es geometría sencilla (A), pero sin relleno generativo las esquinas que deja el
+  giro y los bordes grandes solo se pueden reflejar, y el resultado se ve repetido; se deja junto al relleno con
+  LaMa / MI-GAN. Hoy «Ampliar» crece por igual o a una forma.
 - **Rotar el texto con dos dedos** sobre la foto: hoy se mueve y cambia de tamaño, sin girar.
 - **Foto en movimiento (elegir portada, crear desde video), cámara lenta y exportar memorias a video:** necesitan
   MediaCodec y probarlo en un teléfono.
 
 **No tienen una alternativa local fiable:**
-- quitar reflejos, sombras y destellos;
+- quitar reflejos y destellos;
 - arreglar ojos cerrados y caras de grupo;
 - arte con IA;
 - foto 3D;

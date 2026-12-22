@@ -2,6 +2,10 @@
 
 Todo se calcula en el teléfono con código propio: sin internet, sin modelos de IA descargados ni incluidos y sin
 librerías nuevas. La única ayuda del sistema es el detector de caras que trae Android (`android.media.FaceDetector`).
+**Privacidad:** el texto de Ajustes dice ahora lo que de verdad puede hacer tu IA por Arka: consultar datos (nunca las
+imágenes), crear copias editadas y pedir mover o restaurar, siempre con tu confirmación en el teléfono; no puede
+reemplazar ni eliminar fotos.
+
 Mismo `applicationId` y misma firma que 1.0.0 (certificado SHA-256 `63c0404f…f986cd`, comprobado con `apksigner`):
 se instala encima, sin desinstalar. Permisos sin cambios.
 
@@ -27,8 +31,21 @@ confirmación de Android), Luma guarda antes el original en su carpeta privada: 
 lo devuelve, otra vez con la confirmación de Android. Se guardan como mucho 40 originales y 300 MB; los más antiguos
 se olvidan.
 
-**Guardar:** de fábrica, **copia nueva**. «Reemplazar original» solo si lo eliges en Ajustes › Galería (o «Preguntar»),
-y siempre tras la confirmación de Android. Nunca se sobrescribe en silencio.
+**Guardar:** en una instalación nueva, de fábrica **copia nueva**. Quien actualiza desde 1.0 sin haber elegido (1.0
+preguntaba cada vez) sigue con «Preguntar»; una elección ya hecha se respeta. «Reemplazar original» solo si lo eliges
+en Ajustes › Galería (o en «Preguntar»), y siempre tras la confirmación de Android; en Android 10 no se puede
+reemplazar y el aviso lo dice («necesita Android 11 o superior») en vez de culpar al formato. Nunca se sobrescribe en
+silencio.
+
+**Quitar movimiento** reemplazando el original también guarda antes la foto en movimiento: «Restaurar original» la
+devuelve con su video.
+
+**HD ×2** (mejorado): bicúbico (núcleo de Keys) y máscara de enfoque, en `edit/Resample`, en vez del escalado suave de
+Android y un filtro 3×3.
+
+**Encuadre sugerido** (mejorado): además de la regla de tercios, propone recortes con el detalle centrado y a lo largo
+de una diagonal; en el editor, tocar «Encuadre» va pasando por hasta cinco, y `gallery_crop_suggest` dice la regla de
+cada uno (`thirds`, `center`, `diagonal`).
 
 **Mosaico:** seis estilos (cuadros, cuadros grandes, desenfoque y tres patrones propios: rayas, lunares y cuadritos,
 en el color elegido) y **borrador**.
@@ -76,11 +93,19 @@ el pincel.
 - «¿Qué fotos puedo devolver a como estaban?» → `gallery_edit_originals`.
 - «Devuelve la foto original» → `gallery_edit_restore` (la persona confirma en el teléfono).
 - «¿Qué ajustes puedo pedir?» → `gallery_edit_options`.
-- Sin herramienta propia: comparar (es mantener pulsado en pantalla, no tiene sentido sin verla) y los gestos de
-  recorte con forma fija (Arka recorta con `crop` dando las fracciones).
+- «Recórtala centrada» → `gallery_crop_suggest` (elige una con `rule: center`) y luego `crop`.
+- Sin herramienta propia, y por qué:
+  - comparar: es mantener pulsado en pantalla; sin ver la foto no sirve;
+  - los gestos de recorte con forma fija: Arka recorta con `crop` dando las fracciones;
+  - pintar o quitar el sujeto del desenfoque: es un trazo a mano sobre la foto que la IA no ve; `blur_background`
+    acepta el punto de foco y usa las caras;
+  - el borrador del mosaico: solo corrige trazos a mano en pantalla; por MCP el mosaico son cajas exactas, que no hay
+    que borrar;
+  - «Restaurar» dentro del editor: deshace lo hecho antes de guardar, y por MCP no hay edición abierta; después de
+    guardar encima está `gallery_edit_restore`.
 
-**Pruebas:** 182 (antes 154), todas pasan; las nuevas cubren las matemáticas sobre `IntArray`/`FloatArray`
-(`EditMathTest`), el editor y el dibujo (`EditOneOneTest`) y las herramientas MCP (`McpEditToolsTest`).
+**Pruebas:** 187 (antes 154), todas pasan; las nuevas cubren las matemáticas sobre `IntArray`/`FloatArray`
+(`EditMathTest`), el editor y el dibujo (`EditOneOneTest`) y las herramientas MCP (`McpEditToolsTest`, `MotionOriginalTest`).
 
 **Sin probar en un teléfono real** (solo pruebas con Robolectric en el ordenador): el detector de caras de Android
 (en las pruebas no encuentra ninguna), la velocidad de los ajustes de píxel, del desenfoque y de quitar objetos con
