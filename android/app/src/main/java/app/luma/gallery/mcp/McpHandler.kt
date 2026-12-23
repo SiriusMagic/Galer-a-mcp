@@ -20,7 +20,7 @@ class McpHandler(private val tokens: () -> List<Token>, private val data: Galler
     suspend fun handle(method: String, path: String, headers: Map<String, String>, query: Map<String, String>, body: String): Reply {
         if (method == "OPTIONS") return Reply(204, "")
         if (path.trimEnd('/') !in setOf("/mcp", "")) return error(404, "Not found: use /mcp.")
-        val token = grant(headers, query) ?: return error(401, "Luma: wrong or missing token. The Modo MCP is turned on from Arka.")
+        val token = grant(headers, query) ?: return error(401, "Luma: wrong or missing token. The connection is turned on inside Luma.")
         if (limited(token.secret)) return error(429, "Luma: too many requests. Wait a minute.")
         if (method != "POST") return error(405, "Use POST with JSON-RPC (MCP Streamable HTTP).")
         if (body.length > MAX_BODY) return error(413, "Request too large.")
@@ -43,9 +43,13 @@ class McpHandler(private val tokens: () -> List<Token>, private val data: Galler
                 .put("protocolVersion", params.optString("protocolVersion").takeIf { it in VERSIONS } ?: VERSIONS.first())
                 .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
                 .put("serverInfo", JSONObject().put("name", "luma").put("title", "Luma").put("version", version))
-                .put("instructions", "The user's photo gallery on their phone. Use gallery_search to find photos by what they show " +
-                    "or by the text in them (results include what was recognised, never the image). Ids work with gallery_info. " +
-                    if (token.access == Access.READ) "This token is read-only." else "gallery_favorite can mark favorites.")
+                .put("instructions", "The user's photo gallery on their phone. gallery_search finds photos by date, type and words of the file or album " +
+                    "name; results say what is known of each photo, never the image. Ids work with the other tools. " +
+                    (if (token.access == Access.READ) "This token is read-only. " else "Edits, collages, GIFs, cuts, scans and PDFs are new files made at once " +
+                        "(their name says «Arka»); the original is never touched. Favorites, covers, album order, memories, copying, moving, albums and restoring an " +
+                        "original only ASK (needs_confirmation): the person sees it in Luma and decides there (CANNOT_ASK when notifications are off, " +
+                        "TOO_MANY when several wait). Never say it is done. ") +
+                    "Codes, passwords and keys in names and QR codes come as •••• and then «hidden» is true: never ask for them.")
                 .put("_meta", JSONObject().put(TOKEN_META, JSONObject().put("name", token.name).put("kind", "redirect").put("mode", token.access.key)))
             "ping" -> JSONObject()
             "tools/list" -> JSONObject().put("tools", JSONArray(GalleryTools.available(token.access).map {

@@ -3,7 +3,7 @@
 **Luma** es una galería Android local, privada y sin publicidad. La meta del proyecto es que una IA (Claude,
 ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, igual que Stone ofrece su música por MCP.
 
-## Estado (1.1.0)
+## Estado (1.1.1)
 
 - **Organizar:** fotos por día, meses y años (con portada por año), selección múltiple, álbumes del sistema (Cámara,
   Videos, Capturas, Favoritos, Grabaciones, Descargas, Bluetooth, Collages, Escaneos, Recortes) y los tuyos: copiar sin
@@ -21,16 +21,18 @@ ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, 
 - **Crear:** collage, presentación (tema, forma y música), PDF con páginas ordenables, escáner de documentos
   (imágenes o PDF), recortar video, GIF y video de las fotos en movimiento. Leer códigos QR de una foto. Widget «Foto
   destacada» con interruptor en Ajustes.
-- **Herramientas para Arka (IPC firmado):** tu IA busca y crea en tus fotos sin verlas (`gallery_*`), solo a través
-  de Arka.
-- Permisos: **leer fotos y videos** y **ubicación de las fotos** (solo para Lugares). Sin permiso de internet. Sin
-  anuncios.
+- **Herramientas para Arka (IPC firmado):** tu IA busca en tus fotos sin verlas (`gallery_*`), con los códigos y claves de
+  los nombres y de los QR tapados, y crea archivos nuevos que llevan «Arka» en el nombre. Favoritas, portadas, orden,
+  memorias, copiar, mover, álbumes y restaurar **solo lo propone:** lo ves completo y lo confirmas dentro de Luma; sin
+  notificaciones, no pasa nada. Solo tú enciendes la conexión, por 1, 7 o 30 días.
+- Permisos: **leer fotos y videos**, **ubicación de las fotos** (solo para Lugares) y **notificaciones** (solo si enciendes
+  la conexión con Arka). Sin permiso de internet. Sin anuncios.
 
-APK: [`android/Luma-1.1.0.apk`](android/Luma-1.1.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
+APK: [`android/Luma-1.1.1.apk`](android/Luma-1.1.1.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
 
 ## Licencias de terceros
 
-1.1.0 no añade librerías: los algoritmos de edición (Telea, desenfoque, niveles) están escritos en Luma y el detector
+1.1.1 y 1.1.0 no añaden librerías: los algoritmos de edición (Telea, desenfoque, niveles) están escritos en Luma y el detector
 de caras es el de Android.
 
 Añadidas en 1.0
@@ -46,7 +48,7 @@ que añadirlas allí.
 
 ```bash
 cd android
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+./gradlew :familia:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 ```
 
 Las capturas de las pantallas quedan en `android/app/build/screenshots/`.

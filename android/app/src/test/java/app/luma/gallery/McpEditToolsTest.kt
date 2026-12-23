@@ -30,13 +30,12 @@ class McpEditToolsTest {
         Media(id, Uri.parse("content://media/$id"), name, "Camera", 1_700_000_000, video, takenAt = 1_700_000_000_000)
     private val photo = m(1, "a.jpg"); private val edited = m(2, "b.jpg"); private val clip = m(3, "c.mp4", video = true)
     private val data = object : GalleryData {
-        val made = ArrayList<Making>(); val restores = ArrayList<Media>()
+        val made = ArrayList<Making>(); val asked = ArrayList<app.luma.gallery.mcp.Confirm>()
         override suspend fun media() = listOf(photo, edited, clip)
         override fun favorites() = emptySet<String>()
-        override fun setFavorite(key: String, on: Boolean) {}
         override suspend fun make(what: Making): String? { made += what; return "Camera" }
         override fun originals() = setOf(edited.key)
-        override fun askRestore(item: Media): Boolean { restores += item; return true }
+        override fun ask(confirm: app.luma.gallery.mcp.Confirm) = asked.add(confirm)
         override suspend fun analyze(item: Media): PhotoLook =
             Looks.analyze(IntArray(100) { (0xFF shl 24) or (20 shl 16) or (20 shl 8) or 70 }, 10, 10, listOf(Face(5f, 4f, 2f)))
     }
@@ -58,7 +57,7 @@ class McpEditToolsTest {
         listOf("gallery_edit_options", "gallery_edit_analyze", "gallery_edit_originals").forEach { assertTrue(it, listed.contains("\"$it\"")) }
         assertFalse(listed.contains("gallery_edit_restore"))
         assertEquals("READ_ONLY", code("gallery_edit_restore", JSONObject().put("id", "i2"), reader))
-        assertTrue(data.restores.isEmpty())
+        assertTrue(data.asked.isEmpty())
     }
 
     @Test fun optionsAndAnalysis() {
@@ -80,7 +79,7 @@ class McpEditToolsTest {
         val kept = ok("gallery_edit_originals", token = reader)
         assertEquals(1, kept.getInt("total")); assertEquals("i2", kept.getJSONArray("results").getJSONObject(0).getString("id"))
         val asked = ok("gallery_edit_restore", JSONObject().put("id", "i2"))
-        assertTrue(asked.getBoolean("waiting_for_confirmation")); assertEquals(listOf(edited), data.restores)
+        assertTrue(asked.getBoolean("needs_confirmation")); assertFalse(asked.getBoolean("done")); assertEquals("i2", data.asked.single().args.getString("id"))
         assertEquals("NO_ORIGINAL", code("gallery_edit_restore", JSONObject().put("id", "i1")))
     }
 

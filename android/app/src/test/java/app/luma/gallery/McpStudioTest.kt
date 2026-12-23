@@ -36,10 +36,10 @@ class McpStudioTest {
         val made = ArrayList<Making>()
         override suspend fun media() = burst + trip + clip
         override fun favorites() = emptySet<String>()
-        override fun setFavorite(key: String, on: Boolean) {}
         override suspend fun trash() = listOf(gone)
         override fun albumPrefs() = prefs
-        override fun setAlbumPrefs(prefs: AlbumPrefs) { this.prefs = prefs }
+        override fun ask(confirm: app.luma.gallery.mcp.Confirm): Boolean { last = confirm; return true }
+        var last: app.luma.gallery.mcp.Confirm? = null
         override suspend fun exif(item: Media) = ExifFacts(make = "Acme", model = "Acme X1", aperture = 1.8, exposure = 0.01, iso = 100, latitude = -0.2, longitude = -78.5)
         override fun places() = mapOf(trip.key to (-0.2 to -78.5), burst[0].key to null)
         override suspend fun make(what: Making): String? { made += what; return if (what is Making.MotionVideo) null else "Luma" }
@@ -73,16 +73,23 @@ class McpStudioTest {
         assertEquals("NOT_FOUND", code("gallery_burst_keep", JSONObject().put("burst", "nope").put("keep", JSONArray(listOf("i1")))))
     }
 
+    /** The tool only asks: nothing changes until the person says yes, which writes what its plan says. */
+    private fun accept(name: String, args: JSONObject) {
+        val before = data.prefs; val r = ok(name, args)
+        assertTrue(r.getBoolean("needs_confirmation")); assertFalse(r.getBoolean("done")); assertEquals(before, data.prefs)
+        data.prefs = (runBlocking { app.luma.gallery.mcp.Plan.of(name, data.last!!.args, data) }.change as app.luma.gallery.mcp.Change.Albums).after
+    }
+
     @Test fun coversOrderAndOthersAreSaved() {
         assertEquals(2, ok("gallery_year_cover").getJSONArray("years").length().coerceAtMost(2))
-        ok("gallery_album_cover", JSONObject().put("album", "Viajes").put("photo", "i10"))
+        accept("gallery_album_cover", JSONObject().put("album", "Viajes").put("photo", "i10"))
         assertEquals("i10", data.prefs.covers["Viajes"])
-        ok("gallery_album_cover", JSONObject().put("album", "Viajes"))
+        accept("gallery_album_cover", JSONObject().put("album", "Viajes"))
         assertFalse("Viajes" in data.prefs.covers)
         assertEquals("NOT_FOUND", code("gallery_album_cover", JSONObject().put("album", "Nada")))
-        ok("gallery_album_set_visible", JSONObject().put("album", "Viajes").put("visible", false))
+        accept("gallery_album_set_visible", JSONObject().put("album", "Viajes").put("visible", false))
         assertTrue("Viajes" in data.prefs.others)
-        ok("gallery_album_reorder", JSONObject().put("sort", "custom").put("order", JSONArray(listOf("Viajes"))))
+        accept("gallery_album_reorder", JSONObject().put("sort", "custom").put("order", JSONArray(listOf("Viajes"))))
         assertEquals(AlbumSort.CUSTOM, data.prefs.sort)
         assertEquals("INVALID_ARGUMENT", code("gallery_album_reorder", JSONObject().put("sort", "custom")))
     }

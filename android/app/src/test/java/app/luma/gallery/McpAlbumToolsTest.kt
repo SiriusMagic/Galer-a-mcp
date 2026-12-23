@@ -3,6 +3,9 @@ package app.luma.gallery
 import android.net.Uri
 import app.luma.gallery.data.AlbumPrefs
 import app.luma.gallery.data.Media
+import app.luma.gallery.mcp.Change
+import app.luma.gallery.mcp.Confirm
+import app.luma.gallery.mcp.Plan
 import app.luma.gallery.edit.Box
 import app.luma.gallery.mcp.Access
 import app.luma.gallery.mcp.GalleryData
@@ -37,16 +40,12 @@ class McpAlbumToolsTest {
     private val data = object : GalleryData {
         var prefs = AlbumPrefs()
         val made = ArrayList<Making>()
-        val asked = ArrayList<Triple<Int, String?, String?>>()
-        val copied = ArrayList<Pair<Int, String>>()
+        val asked = ArrayList<Confirm>()
         override suspend fun media() = trip + fam + copyInFam + clip + old
         override fun favorites() = setOf("i3")
-        override fun setFavorite(key: String, on: Boolean) {}
         override fun albumPrefs() = prefs
-        override fun setAlbumPrefs(prefs: AlbumPrefs) { this.prefs = prefs }
         override suspend fun make(what: Making): String? { made += what; return if (what is Making.Still) null else "Luma" }
-        override fun askMove(items: List<Media>, album: String?, from: String?): Int { asked += Triple(items.size, album, from); return items.size }
-        override suspend fun copy(items: List<Media>, album: String): Int { copied += items.size to album; return items.size }
+        override fun ask(confirm: Confirm) = asked.add(confirm)
         override suspend fun readQr(item: Media) = if (item.key == "i1") "https://example.org/menu" else null
         override suspend fun cropIdeas(item: Media, ratio: Float?) = listOf(Box(0.1f, 0.1f, 0.7f, 0.7f) to 0.81f)
     }
@@ -63,6 +62,10 @@ class McpAlbumToolsTest {
     private fun code(name: String, args: JSONObject, token: Token = writer) = call(name, args, token).getJSONObject("structuredContent").getJSONObject("error").getString("code")
     private fun ids(vararg k: String) = JSONArray(k.toList())
 
+    /** What the person would see of the last question. */
+    private fun plan() = runBlocking { data.asked.last().let { Plan.of(it.tool, it.args, data) } }
+    private fun moves() = plan().let { p -> val c = p.change as Change.Move; Triple(p.items.size, c.album, c.from) }
+
     @Test fun writesNeedAWriteTokenAndReadsDoNot() {
         listOf("gallery_copy", "gallery_move", "gallery_album_rename", "gallery_album_merge", "gallery_album_delete", "gallery_export_pdf",
             "gallery_memory_remove", "gallery_motion_off").forEach { assertEquals(it, "READ_ONLY", code(it, JSONObject(), reader)) }
@@ -72,8 +75,8 @@ class McpAlbumToolsTest {
 
     @Test fun copySkipsWhatIsAlreadyThere() {
         val r = ok("gallery_copy", JSONObject().put("ids", ids("i1", "i2", "i3")).put("album", "Familia"))
-        assertEquals(1, r.getInt("copied")); assertEquals(2, r.getInt("already_there"))   // i3 is in Familia, i1 has a twin there
-        assertEquals(listOf(1 to "Familia"), data.copied)
+        assertEquals(1, r.getInt("waiting_confirmation")); assertFalse(r.getBoolean("done")); assertEquals(2, r.getInt("already_there"))   // i3 is in Familia, i1 has a twin there
+        assertEquals(listOf("i2") to Change.Copy("Familia"), plan().let { p -> p.items.map { it.key } to p.change })
         assertEquals("INVALID_ARGUMENT", code("gallery_copy", JSONObject().put("ids", ids("i1")).put("album", "a/b")))
         assertEquals("NOT_FOUND", code("gallery_copy", JSONObject().put("ids", ids("i99")).put("album", "X")))
     }
@@ -82,15 +85,15 @@ class McpAlbumToolsTest {
         val r = ok("gallery_move", JSONObject().put("ids", ids("i1", "i3")).put("album", "Familia"))
         assertEquals(1, r.getInt("waiting_confirmation")); assertTrue(r.getBoolean("confirm_on_phone")); assertEquals(1, r.getInt("already_there"))
         ok("gallery_album_rename", JSONObject().put("album", "Viajes").put("name", "Playas"))
-        assertEquals(Triple(2, "Playas", "Viajes"), data.asked.last())
+        assertEquals(Triple(2, "Playas", "Viajes"), moves())
         assertEquals("INVALID_ARGUMENT", code("gallery_album_rename", JSONObject().put("album", "Viajes").put("name", "familia")))
         assertEquals("NOT_FOUND", code("gallery_album_rename", JSONObject().put("album", "Nada").put("name", "X")))
         ok("gallery_album_merge", JSONObject().put("album", "Viajes").put("into", "Familia"))
-        assertEquals(Triple(2, "Familia", "Viajes"), data.asked.last())
+        assertEquals(Triple(2, "Familia", "Viajes"), moves())
         assertEquals("INVALID_ARGUMENT", code("gallery_album_merge", JSONObject().put("album", "Viajes").put("into", "Viajes")))
         val removed = ok("gallery_album_delete", JSONObject().put("album", "Familia"))
         assertTrue(removed.getBoolean("photos_kept"))
-        assertEquals(Triple(2, null, "Familia"), data.asked.last())
+        assertEquals(Triple(2, null, "Familia"), moves())
     }
 
     @Test fun pdfMemoriesCropsQrMotionAndStats() {
@@ -99,10 +102,11 @@ class McpAlbumToolsTest {
         assertEquals("NOT_FOUND", code("gallery_export_pdf", JSONObject().put("ids", ids("v5"))))
         val memory = ok("gallery_memories").getJSONArray("memories").getJSONObject(0)
         val id = memory.getString("id")
-        assertEquals(1, ok("gallery_memory_remove", JSONObject().put("memory", id).put("ids", ids("i6"))).getInt("left"))
+        ok("gallery_memory_remove", JSONObject().put("memory", id).put("ids", ids("i6"))); assertTrue(data.prefs.memoryOut.isEmpty())
+        data.prefs = (plan().change as Change.Albums).after
         assertTrue("$id/i6" in data.prefs.memoryOut)
         assertEquals(1, ok("gallery_memories").getJSONArray("memories").getJSONObject(0).getInt("count"))
-        ok("gallery_memory_remove", JSONObject().put("memory", id).put("ids", ids("i6")).put("back", true))
+        ok("gallery_memory_remove", JSONObject().put("memory", id).put("ids", ids("i6")).put("back", true)); data.prefs = (plan().change as Change.Albums).after
         assertTrue(data.prefs.memoryOut.isEmpty())
         val crop = ok("gallery_crop_suggest", JSONObject().put("id", "i1").put("ratio", "4:5")).getJSONArray("crops").getJSONObject(0)
         assertEquals(0.7, crop.getDouble("right"), 1e-6)

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Álbumes › Lugares only: lets Android leave the GPS the camera wrote in each photo (asked when Lugares opens). -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- What Arka asks (and Arka's wish to be connected) comes as a notification; asked when the person turns the connection on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- «Redireccionar a Hub»: only apps signed with the same key (Gateway Hub) get this permission. -->
     <permission android:name="com.zirakusa.gatewayhub.permission.LINK" android:protectionLevel="signature"
@@ -28,7 +30,8 @@
         android:icon="@mipmap/ic_launcher_watercolor"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true">
+        <!-- singleTop: a notification of Arka reaches the open Luma instead of starting another over what is being edited. -->
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <!-- Gateway Hub's scanner finds Luma (module gallery_) and its link channel. Being found turns nothing on. -->
             <intent-filter>
                 <action android:name="com.zirakusa.gatewayhub.action.APP" />

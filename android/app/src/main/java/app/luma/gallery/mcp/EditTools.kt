@@ -31,8 +31,7 @@ object EditTools {
             "clipped shadows and highlights, contrast, colour cast, what auto_adjust would do, faces found by Android, and hints " +
             "(dark, bright, low_contrast, color_cast, portrait…).", false, schema(ID, required = listOf("id"))),
         Tool("gallery_edit_originals", "Photos whose original Luma kept before an edit replaced them (they can be restored).", false, schema()),
-        Tool("gallery_edit_restore", "Asks to put back the original of a photo that an edit replaced. Nothing is written until the person " +
-            "confirms on the phone (Android asks); the answer says it is waiting.", true, schema(ID, required = listOf("id"))),
+        Tool("gallery_edit_restore", "Asks to put back the original of a photo that an edit replaced (the edit is lost).", true, schema(ID, required = listOf("id"))),
     )
 
     suspend fun call(name: String, args: JSONObject, media: List<Media>, data: GalleryData): JSONObject = when (name) {
@@ -61,16 +60,10 @@ object EditTools {
                 }))
                 .put("hints", JSONArray(look.hints))
         }
-        "gallery_edit_originals" -> {
+        else -> { // gallery_edit_originals
             val kept = data.originals()
             val items = media.filter { it.key in kept }
             JSONObject().put("total", items.size).put("results", JSONArray(items.map { describe(it, data) }))
-        }
-        else -> { // gallery_edit_restore
-            val item = StudioTools.photo(media, args)
-            if (item.key !in data.originals() || !data.askRestore(item)) throw ToolFailure("NO_ORIGINAL", "Luma kept no original of that photo.")
-            JSONObject().put("id", item.key).put("waiting_for_confirmation", true)
-                .put("confirm_on_phone", "Android asks the person before the original is written back.")
         }
     }
 

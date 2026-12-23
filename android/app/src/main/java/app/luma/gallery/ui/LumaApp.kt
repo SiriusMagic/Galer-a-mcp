@@ -38,7 +38,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             // Reading MediaStore the first time: the shape of the grid that is coming, not a lone «Cargando…».
             !state.loaded -> FamiliaSkeletonGrid(Modifier.statusBarsPadding().padding(top = 72.dp), columns = 4, rows = 7, gap = 2.dp)
             state.page == Page.SETTINGS -> SettingsScreen(actions.openArka, look = settingsLook, saveMode = actions.saveMode(), onSaveMode = actions.setSaveMode,
-                widgetOn = actions.widgetOn(), onWidget = actions.setWidgetOn) {
+                widgetOn = actions.widgetOn(), onWidget = actions.setWidgetOn, openHub = state.openHub, onHubOpened = { state.openHub = false }) {
                 Header(stringResource(R.string.settings), { state.back() }) {}
             }
             state.page == Page.ALBUMS || state.page == Page.OTHERS -> AlbumsPage(state, actions) { naming = true; toAlbum = emptyList() }
@@ -88,6 +88,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
     state.editing?.let { item -> Editor(item, actions) { state.editing = null } }
     state.qr?.let { text -> QrDialog(text, { actions.openUri(it); state.qr = null }, { actions.copyText(it); state.qr = null }) { state.qr = null } }
     Overlays(state, actions)
+    app.luma.gallery.ui.screens.AskDialog(state)
 }
 
 /**

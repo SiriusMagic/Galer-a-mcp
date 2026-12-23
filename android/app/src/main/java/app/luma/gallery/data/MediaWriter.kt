@@ -16,8 +16,11 @@ import kotlinx.coroutines.withContext
  * Everything that writes to the phone's photos. New files (copies, PDFs, restored items) go through MediaStore, which
  * needs no permission; moving someone else's file needs Android's write confirmation first (asked by the screen).
  */
-class MediaWriter(private val context: Context, private val newPdf: () -> PdfSink = { AndroidPdf() }) {
+class MediaWriter(private val context: Context, private val mark: String = "", private val newPdf: () -> PdfSink = { AndroidPdf() }) {
     private val resolver = context.contentResolver
+
+    /** A new file's name with [mark] before its extension (« · Arka» when an AI asked for it). */
+    private fun marked(name: String) = if (mark.isEmpty()) name else name.substringBeforeLast('.') + mark + "." + name.substringAfterLast('.')
 
     /** Albums are folders: «Viajes» is Pictures/Viajes (or Movies/Viajes for videos). */
     fun folderFor(album: String, video: Boolean) =
@@ -87,7 +90,7 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
                 pdf.page(index + 1, bitmap, fit(bitmap.width, bitmap.height))
             }
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, "${Library.safeName(name)}.pdf")
+                put(MediaStore.MediaColumns.DISPLAY_NAME, marked("${Library.safeName(name)}.pdf"))
                 put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/Luma")
             }
@@ -120,7 +123,7 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
     suspend fun saveEdited(original: Media, picture: Bitmap): String? = withContext(Dispatchers.IO) {
         val folder = folderOf(original)
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, Library.editedName(original.name))
+            put(MediaStore.MediaColumns.DISPLAY_NAME, marked(Library.editedName(original.name)))
             put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
             put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/"); put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -143,7 +146,7 @@ class MediaWriter(private val context: Context, private val newPdf: () -> PdfSin
             else -> MediaStore.Files.getContentUri("external")
         }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, marked(name)); put(MediaStore.MediaColumns.MIME_TYPE, mime)
             put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/"); put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val target = runCatching { resolver.insert(collection, values) }.getOrNull() ?: return@withContext null

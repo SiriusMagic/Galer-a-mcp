@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -32,8 +33,10 @@ import com.zirakusa.familia.ui.FamiliaMcp
  */
 @Composable fun SettingsScreen(openArka: () -> Unit,
     modifier: Modifier = Modifier, look: @Composable ColumnScope.() -> Unit = {}, saveMode: SaveMode? = null,
-    onSaveMode: (SaveMode?) -> Unit = {}, widgetOn: Boolean = true, onWidget: (Boolean) -> Unit = {}, header: @Composable () -> Unit) {
+    onSaveMode: (SaveMode?) -> Unit = {}, widgetOn: Boolean = true, onWidget: (Boolean) -> Unit = {},
+    openHub: Boolean = false, onHubOpened: () -> Unit = {}, header: @Composable () -> Unit) {
     var page by rememberSaveable { mutableStateOf<FamiliaPage?>(null) }
+    LaunchedEffect(openHub) { if (openHub) { page = FamiliaPage.HUB; onHubOpened() } }
     page?.let { shown ->
         FamiliaPageScreen(shown, { page = it }, look)
         return

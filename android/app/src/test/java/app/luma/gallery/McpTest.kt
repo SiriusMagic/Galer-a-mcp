@@ -25,10 +25,10 @@ class McpTest {
     private val dog = Media(1, Uri.parse("content://media/1"), "IMG_1.jpg", "Camera", 30, false, takenAt = 30_000)
     private val receipt = Media(2, Uri.parse("content://media/2"), "IMG_2.jpg", "WhatsApp Images", 20, false, takenAt = 20_000)
     private val data = object : GalleryData {
-        var favs = setOf<String>()
+        val asked = ArrayList<app.luma.gallery.mcp.Confirm>()
         override suspend fun media() = listOf(dog, receipt)
-        override fun favorites() = favs
-        override fun setFavorite(key: String, on: Boolean) { favs = if (on) favs + key else favs - key }
+        override fun favorites() = setOf("i2")
+        override fun ask(confirm: app.luma.gallery.mcp.Confirm) = asked.add(confirm)
     }
     private val reader = Token("lum_" + "r".repeat(40), Access.READ)
     private val writer = Token("lum_" + "w".repeat(40), Access.WRITE)
@@ -74,7 +74,7 @@ class McpTest {
         assertEquals("READ_ONLY", code(reader, "gallery_favorite", JSONObject().put("id", "i1").put("favorite", true)))
         assertEquals("UNKNOWN_TOOL", code(reader, "gallery_delete_all", JSONObject()))
         assertFalse(tool(writer, "gallery_favorite", JSONObject().put("id", "i1").put("favorite", true)).optBoolean("isError"))
-        assertEquals(setOf("i1"), data.favs)
+        assertEquals(listOf("gallery_favorite"), data.asked.map { it.tool })                    // asked, not done
         val albums = tool(reader, "gallery_albums", JSONObject()).getJSONObject("structuredContent").getJSONArray("albums")
         assertEquals(listOf("@all", "@favorites", "@camera", "WhatsApp Images"), (0 until albums.length()).map { albums.getJSONObject(it).getString("name") })
     }
@@ -99,21 +99,35 @@ class McpTest {
         assertEquals(429, call(writer, "ping").status)
     }
 
-    /** Arka runs the tools through the signed IPC door (`familia` › hub): only Arka, only with the switch on, no public link. */
+    /** Arka runs the tools through the signed IPC door (`familia` › hub): only Arka, only signed, only while the person lets it, no public link. */
     @Test fun arkaRunsToolsOverIpc() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         app.luma.gallery.mcp.McpMode.load(context)
         val list = JSONObject(app.luma.gallery.mcp.McpMode.local("""{"jsonrpc":"2.0","id":1,"method":"tools/list"}""")!!)
         assertTrue(list.getJSONObject("result").getJSONArray("tools").length() > 0)
-        com.zirakusa.familia.hub.HubIpc.load(context)
-        fun ask(method: String, arka: Boolean = true) = com.zirakusa.familia.hub.HubIpc.answer(method,
-            android.os.Bundle().apply { putString("request", """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""") }, arka, "com.zirakusa.gatewayhub", run = { app.luma.gallery.mcp.McpMode.local(it) })
-        com.zirakusa.familia.hub.HubIpc.enable(false)
+        val hub = com.zirakusa.familia.hub.HubIpc
+        hub.load(context)
+        val key = ByteArray(32) { 7 }
+        var n = 0
+        fun ask(method: String, arka: Boolean = true, signed: Boolean = true): android.os.Bundle {
+            val request = """{"jsonrpc":"2.0","id":2,"method":"tools/list"}"""; val at = System.currentTimeMillis()
+            val session = com.zirakusa.familia.hub.HubSession
+            val nonce = session.encode(ByteArray(16) { (n + it).toByte() }.also { n++ })
+            return hub.answer(method, android.os.Bundle().apply {
+                putString("request", request); putString("key", session.encode(key))
+                if (signed) { putString("nonce", nonce); putLong("at", at); putString("mac", session.encode(session.hmac(key, session.request(nonce, at, request)))) }
+            }, arka, "com.zirakusa.gatewayhub", run = { app.luma.gallery.mcp.McpMode.local(it) })
+        }
+        hub.enable(false)
         assertEquals("NOT_SAME_DEVELOPER", ask("tool", arka = false).getString("error"))
         assertEquals("IPC_OFF", ask("tool").getString("error"))
-        com.zirakusa.familia.hub.HubIpc.enable(true)
+        assertEquals("NEEDS_PERSON", ask("connect").getString("error")); assertFalse(hub.enabled)               // Arka can't switch it on
+        hub.enable(true)
+        assertEquals("NO_SESSION", ask("tool").getString("error"))
+        assertTrue(ask("handshake").getBoolean("ok"))
+        assertTrue(ask("tool", signed = false).getString("error") != null)                                        // never unsigned
         assertEquals(2, JSONObject(ask("tool").getString("response")!!).getInt("id"))
         assertEquals("IPC_ONLY", ask("link").getString("error"))
-        com.zirakusa.familia.hub.HubIpc.enable(false)
+        hub.enable(false)
     }
 }

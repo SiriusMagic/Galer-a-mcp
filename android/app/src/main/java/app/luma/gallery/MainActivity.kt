@@ -29,7 +29,15 @@ import app.luma.gallery.data.Opener
 import app.luma.gallery.data.Openers
 import app.luma.gallery.ui.screens.OpenWithDialog
 import app.luma.gallery.data.Vault
+import app.luma.gallery.mcp.AskNotes
+import app.luma.gallery.mcp.Change
+import app.luma.gallery.mcp.LiveData
 import app.luma.gallery.mcp.McpMode
+import app.luma.gallery.ui.Page
+import androidx.core.content.edit
+import androidx.lifecycle.lifecycleScope
+import com.zirakusa.familia.hub.HubAsk
+import com.zirakusa.familia.hub.HubIpc
 import app.luma.gallery.ui.GalleryActions
 import app.luma.gallery.ui.GalleryState
 import app.luma.gallery.ui.LumaApp
@@ -45,6 +53,9 @@ class MainActivity : FragmentActivity() {
     /** Ajustes › Idioma (family module, as in Stone). */
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(Languages.wrap(newBase))
 
+    private lateinit var state: GalleryState
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppIcon.load(this)
@@ -59,22 +70,30 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(false))
         val maker = Maker(this, writer)
         val placeIndex = PlaceIndex(this)
+        HubIpc.load(this)
         McpMode.load(this)
+        state = GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
+            albumSettings.keptBursts) { albumSettings.keptBursts = it }.apply { places = placeIndex.read() }
+        lockOnStop = state::lockVault
+        state.asks.run {
+            pending = AskNotes.pending(this@MainActivity); data = LiveData(this@MainActivity, fresh = true)
+            original = { writer.originals.kept(it.key) }
+            launch = { work -> lifecycleScope.launch { work() } }
+            onDecided = { id -> AskNotes.cancel(this@MainActivity, id) }
+        }
+        open(intent)
         val appearance = Appearance(this)
         setContent {
             var mode by remember { mutableStateOf(appearance.mode) }
             var accent by remember { mutableStateOf(appearance.accent) }
             val dark = mode == ThemeMode.DARK || (mode == ThemeMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme())
             LumaTheme(dark, accent) {
-                val state = remember {
-                    GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
-                        albumSettings.keptBursts) { albumSettings.keptBursts = it }.apply { places = placeIndex.read() }
-                }
-                DisposableEffect(state) {
-                    lockOnStop = state::lockVault
-                    McpMode.onFavorites = { keys -> runOnUiThread { state.showFavorites(keys) } }
-                    McpMode.onAlbumPrefs = { prefs -> runOnUiThread { state.showAlbumPrefs(prefs) } }
-                    onDispose { lockOnStop = null; McpMode.onFavorites = {}; McpMode.onAlbumPrefs = {} }
+                // Arka's questions come as notifications: asked for once, when the person turns the connection on.
+                LaunchedEffect(HubIpc.enabled) {
+                    val prefs = getSharedPreferences("mcp", MODE_PRIVATE)
+                    if (HubIpc.enabled && Build.VERSION.SDK_INT >= 33 && !AskNotes.allowed(this@MainActivity) && !prefs.getBoolean(ASKED_NOTIFICATIONS, false)) {
+                        prefs.edit { putBoolean(ASKED_NOTIFICATIONS, true) }; notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
                 var location by remember { mutableStateOf(MediaAccess.location(this)) }
                 val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { location = it }
@@ -104,18 +123,17 @@ class MainActivity : FragmentActivity() {
                 }
                 fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
                 /**
-                 * A move of whole albums (Renombrar, Fusionar, «Quitar solo el álbum») or one an AI asked for: Android
-                 * asks the person, then the files move and the album's settings follow. One at a time.
+                 * A move of whole albums (Renombrar, Fusionar, «Quitar solo el álbum») or one an AI asked for and the person
+                 * confirmed: Android asks, then the files move and the settings of the album [from] follow.
                  */
-                fun moveAsked(r: McpMode.MoveRequest) {
-                    if (r.items.isEmpty() || Build.VERSION.SDK_INT < 30) { r.from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, r.album) } }; return }
-                    ask(MediaStore.createWriteRequest(contentResolver, r.items.map { it.uri })) { ok ->
+                fun moveAsked(items: List<Media>, album: String?, from: String?) {
+                    if (items.isEmpty() || Build.VERSION.SDK_INT < 30) { from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, album) } }; return }
+                    ask(MediaStore.createWriteRequest(contentResolver, items.map { it.uri })) { ok ->
                         if (ok) {
-                            val n = writer.move(r.items, r.album)
-                            r.from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, r.album) } }
-                            say(if (r.album == null) resources.getQuantityString(R.plurals.album_removed, n, n) else resources.getQuantityString(R.plurals.moved, n, n, r.album))
+                            val n = writer.move(items, album)
+                            from?.let { f -> state.updateAlbums { AlbumRules.renamed(it, f, album) } }
+                            say(if (album == null) resources.getQuantityString(R.plurals.album_removed, n, n) else resources.getQuantityString(R.plurals.moved, n, n, album))
                         }
-                        McpMode.nextMove()?.let { next -> runOnUiThread { moveAsked(next) } }
                     }
                 }
                 /** «Restaurar original» (from the viewer, or asked by Arka): Android asks the person, then the kept original goes back. */
@@ -123,18 +141,19 @@ class MainActivity : FragmentActivity() {
                     if (Build.VERSION.SDK_INT < 30 || !writer.originals.has(item.key)) return
                     ask(MediaStore.createWriteRequest(contentResolver, listOf(item.uri))) { ok ->
                         if (ok) say(getString(if (writer.restoreOriginal(item)) R.string.restore_original_done else R.string.edit_save_failed))
-                        McpMode.nextRestore()?.let { next -> runOnUiThread { restoreAsked(next) } }
                     }
                 }
-                DisposableEffect(Unit) {
-                    McpMode.onRestoreWaiting = { runOnUiThread { if (afterConfirm == null) McpMode.nextRestore()?.let(::restoreAsked) } }
-                    McpMode.nextRestore()?.let(::restoreAsked)
-                    onDispose { McpMode.onRestoreWaiting = {} }
-                }
-                DisposableEffect(Unit) {
-                    McpMode.onMoveWaiting = { runOnUiThread { if (afterConfirm == null) McpMode.nextMove()?.let(::moveAsked) } }
-                    McpMode.nextMove()?.let(::moveAsked)
-                    onDispose { McpMode.onMoveWaiting = {} }
+                // What an AI asked and the person confirmed in AskDialog. Moving and restoring go on to Android's own question.
+                SideEffect {
+                    state.asks.act = { p ->
+                        when (val c = p.change) {
+                            is Change.Favorite -> { state.setFavorite(p.items.single(), c.on); R.string.ask_done }
+                            is Change.Albums -> { state.updateAlbums { c.after }; R.string.ask_done }
+                            is Change.Copy -> writer.copy(p.items, c.album).let { n -> reload(); say(resources.getQuantityString(R.plurals.copied_to, n, n, c.album)); null }
+                            is Change.Move -> { moveAsked(p.items, c.album, c.from); null }
+                            Change.Restore -> { restoreAsked(p.items.single()); null }
+                        }
+                    }
                 }
                 /** A new file made (or not): says so and shows it. */
                 fun done(ok: Boolean, saved: Int): Boolean { say(getString(if (ok) saved else R.string.make_failed)); if (ok) reload(); return ok }
@@ -222,7 +241,7 @@ class MainActivity : FragmentActivity() {
                             reload()
                         }
                     },
-                    moveAlbum = { from, items, album -> moveAsked(McpMode.MoveRequest(items, album, from)) },
+                    moveAlbum = { from, items, album -> moveAsked(items, album, from) },
                     hide = { items ->
                         scope.launch {
                             val added = vault.hide(items.map { it to writer.mime(it) }) { contentResolver.openInputStream(it) }
@@ -272,13 +291,34 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** Leaving Luma closes the vault: the lock is asked again next time. */
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); open(intent) }
+
+    override fun onResume() { super.onResume(); HubIpc.refresh() }
+
+    /**
+     * A notification of Arka. Any app can start Luma with these extras, so they only open a page or a question that is
+     * already waiting (its id is random): nothing is answered, changed or turned on without a tap here.
+     */
+    private fun open(intent: Intent?) = try {
+        val ask = intent?.getStringExtra(EXTRA_ASK)
+        if (ask != null) state.asks.launch { state.asks.review(ask) }
+        else if (HubAsk.opens(intent)) { intent?.removeExtra(HubAsk.OPEN); state.openHub = true; state.go(Page.SETTINGS) }
+        Unit
+    } catch (_: RuntimeException) { }                                                             // extras another app broke on purpose
+
+    companion object {
+        /** What an AI asked, to see and decide ([app.luma.gallery.mcp.PendingAsks]). */
+        const val EXTRA_ASK = "ask"
+        private const val ASKED_NOTIFICATIONS = "asked_notifications"
+    }
+
     /** «Modo MCP» in Ajustes: it is turned on, allowed on the phone and given tokens in Arka, so this opens Arka. */
     private fun openArka() {
         val open = packageManager.getLaunchIntentForPackage("com.zirakusa.gatewayhub")
         if (open != null) startActivity(open) else android.widget.Toast.makeText(this, R.string.mcp_no_arka, android.widget.Toast.LENGTH_LONG).show()
     }
 
+    /** Leaving Luma closes the vault: the lock is asked again next time. */
     override fun onStop() { super.onStop(); lockOnStop?.invoke() }
     var lockOnStop: (() -> Unit)? = null
 

@@ -3,6 +3,7 @@ package app.luma.gallery.mcp
 import app.luma.gallery.data.AlbumRules
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
+import app.luma.gallery.data.Veil
 import app.luma.gallery.data.Memories
 import app.luma.gallery.data.NameProblem
 import app.luma.gallery.data.PdfPages
@@ -18,10 +19,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Tools that move, copy and reorganize (WRITE), plus a few that only read (crop ideas, QR codes). Copies and PDFs are
- * new files. Moving, renaming, merging and removing
- * an album move files, so Luma asks the person on the phone first (Android's confirmation): the answer says how many
- * wait for it, never that they moved. Nothing is ever deleted here.
+ * Tools that copy, move and reorganize (they only ask: [GalleryTools.ASKING], worked out in [Plan]), plus a PDF, a still copy
+ * and a few that only read (crop ideas, QR codes). Moving files also gets Android's own confirmation after the person's.
+ * Nothing is ever deleted here.
  */
 object AlbumTools {
     private fun arr(d: String) = JSONObject().put("type", "array").put("items", JSONObject().put("type", "string")).put("description", d)
@@ -31,14 +31,14 @@ object AlbumTools {
     val all = listOf(
         Tool("gallery_copy", "Copies photos or videos into an album (created if new). Items already there are skipped, so " +
             "copying twice makes no duplicates. The originals stay where they are.", true, schema(IDS, ALBUM, required = listOf("ids", "album"))),
-        Tool("gallery_move", "Moves photos or videos into an album (created if new). The person confirms on the phone first.",
+        Tool("gallery_move", "Moves photos or videos into an album (created if new).",
             true, schema(IDS, ALBUM, required = listOf("ids", "album"))),
-        Tool("gallery_album_rename", "Renames a folder album (its items move to the new name; the person confirms on the phone).",
+        Tool("gallery_album_rename", "Renames a folder album (its items move to the new name).",
             true, schema(ALBUM, "name" to str("New name"), required = listOf("album", "name"))),
-        Tool("gallery_album_merge", "Merges one folder album into another: its items move there (the person confirms on the phone).",
+        Tool("gallery_album_merge", "Merges one folder album into another: its items move there.",
             true, schema(ALBUM, "into" to str("Album that stays"), required = listOf("album", "into"))),
-        Tool("gallery_album_delete", "Removes only the album: its photos and videos stay in Fotos (moved to Pictures / Movies, " +
-            "the person confirms on the phone). To delete the photos themselves the person uses the phone.", true,
+        Tool("gallery_album_delete", "Removes only the album: its photos and videos stay in Fotos (moved to Pictures / " +
+            "Movies). To delete the photos themselves the person uses the phone.", true,
             schema(ALBUM, required = listOf("album"))),
         Tool("gallery_export_pdf", "Makes one PDF (Documents/Luma) with the given photos as pages, in that order (at most ${PdfPages.MAX}).",
             true, schema(IDS, required = listOf("ids"))),
@@ -50,52 +50,16 @@ object AlbumTools {
             "no AI). Each crop can be applied with gallery_edit_apply {op:crop}.", false,
             schema("id" to str("Photo id"), "ratio" to str("Shape like 1:1, 4:5, 16:9; default the photo's"), required = listOf("id"))),
         Tool("gallery_qr_read", "Reads the QR code in a photo, on the phone (no network): its text and kind (link, email, phone, wifi, text). " +
-            "Nothing is opened.", false, schema("id" to str("Photo id"), required = listOf("id"))),
+            "Nothing is opened. Keys inside it (Wi-Fi passwords, sign-in links, second-factor seeds) come as ••••.", false, schema("id" to str("Photo id"), required = listOf("id"))),
         Tool("gallery_motion_off", "Saves a copy of a motion photo without its video (a still photo). The original is untouched.",
             true, schema("id" to str("Photo id"), required = listOf("id"))),
     )
 
     suspend fun call(name: String, args: JSONObject, media: List<Media>, data: GalleryData): JSONObject = when (name) {
-        "gallery_copy" -> {
-            val (items, album) = itemsAndAlbum(args, media)
-            val todo = AlbumRules.toCopy(items, album, media)
-            JSONObject().put("album", album).put("copied", if (todo.isEmpty()) 0 else data.copy(todo, album)).put("already_there", items.size - todo.size)
-        }
-        "gallery_move" -> {
-            val (items, album) = itemsAndAlbum(args, media)
-            val todo = AlbumRules.toMove(items, album)
-            waiting(data.askMove(todo, album)).put("album", album).put("already_there", items.size - todo.size)
-        }
-        "gallery_album_rename" -> {
-            val album = folder(args, media)
-            val newName = args.optString("name").trim()
-            problem(AlbumRules.check(newName, Library.albums(media, data.favorites()).second.map { it.name }, album))
-            waiting(data.askMove(items(media, album), newName, album)).put("album", album).put("new_name", newName)
-        }
-        "gallery_album_merge" -> {
-            val album = folder(args, media)
-            val into = folder(args, media, "into")
-            if (into.equals(album, true)) throw ToolFailure("INVALID_ARGUMENT", "album and into must be different.")
-            waiting(data.askMove(AlbumRules.mergePlan(media, listOf(album), into), into, album)).put("album", album).put("into", into)
-        }
-        "gallery_album_delete" -> {
-            val album = folder(args, media)
-            waiting(data.askMove(items(media, album), null, album)).put("album", album).put("photos_kept", true)
-        }
         "gallery_export_pdf" -> {
             val items = strings(args, "ids").map { id -> media.firstOrNull { it.key == id && !it.isVideo } ?: throw ToolFailure("NOT_FOUND", "No photo $id.") }
             if (items.isEmpty() || items.size > PdfPages.MAX) throw ToolFailure("INVALID_ARGUMENT", "ids takes 1 to ${PdfPages.MAX} photos.")
             made(data.make(Making.Pdf(items))).put("pages", items.size)
-        }
-        "gallery_memory_remove" -> {
-            val id = args.optString("memory")
-            val memory = Memories.build(media).firstOrNull { it.id == id } ?: throw ToolFailure("NOT_FOUND", "No memory $id.")
-            val keys = strings(args, "ids").filter { k -> memory.items.any { it.key == k } }
-            if (keys.isEmpty()) throw ToolFailure("INVALID_ARGUMENT", "ids must be photos of that memory.")
-            val prefs = data.albumPrefs()
-            val out = if (args.optBoolean("back", false)) prefs.memoryOut - keys.map { "$id/$it" }.toSet() else Memories.remove(prefs.memoryOut, id, keys)
-            data.setAlbumPrefs(prefs.copy(memoryOut = out))
-            JSONObject().put("memory", id).put("left", Memories.without(listOf(memory), out).firstOrNull()?.items?.size ?: 0)
         }
         "gallery_crop_suggest" -> {
             val item = photo(media, args)
@@ -108,7 +72,7 @@ object AlbumTools {
         "gallery_qr_read" -> {
             val item = photo(media, args)
             val text = data.readQr(item) ?: throw ToolFailure("NO_QR", "No QR code was found in that photo.")
-            JSONObject().put("id", item.key).put("text", text).put("kind", app.luma.gallery.data.Qr.kind(text).name.lowercase())
+            JSONObject().put("id", item.key).put("text", Veil.qr(text)).put("kind", app.luma.gallery.data.Qr.kind(text).name.lowercase())
         }
         else -> made(data.make(Making.Still(photo(media, args))), "NO_MOTION_VIDEO", "That photo has no video inside.") // gallery_motion_off
     }
@@ -116,27 +80,19 @@ object AlbumTools {
     private fun box(b: Box) = JSONObject().put("left", r(b.left)).put("top", r(b.top)).put("right", r(b.right)).put("bottom", r(b.bottom))
     private fun r(v: Float) = Math.round(v * 1000) / 1000.0
 
-    private fun waiting(n: Int) = JSONObject().put("waiting_confirmation", n).put("confirm_on_phone", n > 0)
-
-    private fun items(media: List<Media>, album: String) = media.filter { it.folder == album }
-
-    /** A folder album that exists (system albums such as Cámara are not renamed, merged or removed). */
-    private fun folder(args: JSONObject, media: List<Media>, key: String = "album"): String {
-        val name = args.optString(key).trim().ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "$key is required.") }
-        if (Library.albums(media, emptySet()).second.none { it.id == name }) throw ToolFailure("NOT_FOUND", "No folder album $name.")
-        return name
-    }
-
-    private fun itemsAndAlbum(args: JSONObject, media: List<Media>): Pair<List<Media>, String> {
+    fun itemsAndAlbum(args: JSONObject, media: List<Media>): Pair<List<Media>, String> {
         val ids = strings(args, "ids")
-        if (ids.isEmpty() || ids.size > 200) throw ToolFailure("INVALID_ARGUMENT", "ids takes 1 to 200 items.")
-        val items = ids.map { id -> find(media, JSONObject().put("id", id)) }
+        if (ids.isEmpty() || ids.size > Plan.MAX_IDS) throw ToolFailure("INVALID_ARGUMENT", "ids takes 1 to ${Plan.MAX_IDS} items.")
+        val items = ids.distinct().map { id -> find(media, JSONObject().put("id", id)) }
         val album = args.optString("album").trim()
-        problem(AlbumRules.check(album, emptyList()))
+        newName(album, emptyList())
         return items to album
     }
 
-    private fun problem(p: NameProblem?) {
+    /** A name for an album: one that would go out hidden is refused, so writing it can't tell whether it exists. */
+    fun newName(name: String, existing: Collection<String>, current: String? = null) {
+        if (Veil.hides(name)) throw ToolFailure("HIDDEN_TEXT", "That album name looks like it holds a code or hidden text (••••). The person can write it in Luma.")
+        val p = AlbumRules.check(name, existing, current)
         if (p != null) throw ToolFailure("INVALID_ARGUMENT", when (p) {
             NameProblem.EMPTY -> "The album name is empty."
             NameProblem.TOO_LONG -> "The album name is longer than ${AlbumRules.MAX_NAME} characters."

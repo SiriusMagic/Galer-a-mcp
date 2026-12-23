@@ -29,6 +29,9 @@ class Originals(context: Context) {
 
     fun read(key: String): ByteArray? = file(key).takeIf { it.isFile }?.readBytes()
 
+    /** The kept file, to look at it before it goes back. */
+    fun kept(key: String): File? = file(key).takeIf { it.isFile }
+
     fun forget(key: String) { file(key).delete() }
 
     private fun file(key: String) = File(dir, OriginalRules.fileName(key))

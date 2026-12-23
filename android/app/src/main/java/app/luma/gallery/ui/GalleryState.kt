@@ -64,13 +64,18 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     /** Keys picked with a long press; selection mode while not empty. */
     var selected by mutableStateOf(emptySet<String>()); private set
 
+    /** What an AI asks, read and answered here. */
+    val asks = AskDesk(this)
+    /** Arka's notification: Ajustes opens on the page of the connection. */
+    var openHub by mutableStateOf(false)
+    /** Something is being made on the whole screen (an edit, a collage…): nothing interrupts it. */
+    val working get() = editing != null || collage != null || scanning != null || trimming != null || pdfPages != null
+
     fun show(items: List<Media>, trashed: List<Media> = trash) {
         media = items; trash = trashed; loaded = true
         viewing = viewing?.let { v -> items.firstOrNull { it.key == v.key } }
         selected = selected.filterTo(HashSet()) { key -> items.any { it.key == key } || trashed.any { it.key == key } }
     }
-    /** Favorites changed elsewhere (an AI through Modo MCP). */
-    fun showFavorites(keys: Set<String>) { favorites = keys }
     fun showHidden(items: List<Hidden>) { hidden = items; vaultPicked = vaultPicked.filterTo(HashSet()) { id -> items.any { it.id == id } } }
     fun unlockVault() { vaultOpen = true; page = Page.VAULT; selected = emptySet() }
     fun lockVault() { vaultOpen = false; vaultPicked = emptySet(); if (page == Page.VAULT) page = Page.ALBUMS }
@@ -103,8 +108,6 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     val hits: List<Media> get() = Phrase.search(query, media, favorites)
 
     fun updateAlbums(change: (AlbumPrefs) -> AlbumPrefs) { albumPrefs = change(albumPrefs); saveAlbumPrefs(albumPrefs) }
-    /** An AI changed them (Modo MCP). */
-    fun showAlbumPrefs(prefs: AlbumPrefs) { albumPrefs = prefs }
     /** «Conservar todas»: the burst leaves the list. */
     /** Sliding a year's cover: the next (or previous) photo of that year becomes its cover. */
     fun slideYearCover(year: Int, delta: Int) {
@@ -124,6 +127,7 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     }
     val selection: List<Media> get() = (media + trash).filter { it.key in selected }
 
+    fun setFavorite(item: Media, on: Boolean) { if ((item.key in favorites) != on) toggleFavorite(item) }
     fun toggleFavorite(item: Media) { favorites = Library.toggle(favorites, item); saveFavorites(favorites) }
     /** Heart on several: all become favorites, unless all already were (then none is). */
     fun favoriteSelection() {

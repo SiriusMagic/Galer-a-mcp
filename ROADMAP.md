@@ -14,6 +14,11 @@
 - 1.1.0: editor completo sin modelos: 15 ajustes con Auto, intensidad de filtros, enderezar y formas 3:2/2:3/original,
   comparar y restaurar (también tras reemplazar), mosaico, texto y marca de agua más ricos, quitar objetos con Telea y
   rodeando, desenfoque de retrato o fondo con el detector de caras de Android o sujeto pintado.
+- 1.1.1: la IA propone y la persona confirma dentro de Luma; conexión firmada y con caducidad; códigos tapados.
+
+## Pendiente
+- Probar 1.1.1 en un teléfono real: notificaciones de lo que pide Arka, su confirmación seguida de la de Android, y la
+  conexión que caduca.
 
 ## Fuera por ahora (y por qué)
 

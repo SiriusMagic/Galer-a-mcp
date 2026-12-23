@@ -7,6 +7,7 @@ import app.luma.gallery.data.ExifFacts
 import app.luma.gallery.data.ExifText
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
+import app.luma.gallery.data.Veil
 import app.luma.gallery.data.Memories
 import app.luma.gallery.data.Places
 import app.luma.gallery.data.SlideAspect
@@ -36,8 +37,8 @@ import java.time.Instant
 /**
  * The tools of Luma 1.0: bursts, year and album covers, album order and «Otros», places, the trash, memories,
  * filters and edits, collage, GIF, video cuts, scans, motion photos and the presentation. They read, make a NEW file,
- * or (WRITE) change Luma's own album settings: covers, order and «Otros». None moves, replaces or deletes a photo here;
- * moving waits for the person on the phone ([AlbumTools]).
+ * or ask to change Luma's own album settings: covers, order and «Otros» ([GalleryTools.ASKING], worked out in [Plan]). None
+ * moves, replaces or deletes a photo.
  */
 object StudioTools {
     private fun arr(d: String, item: JSONObject = JSONObject().put("type", "string")) = JSONObject().put("type", "array").put("items", item).put("description", d)
@@ -94,12 +95,12 @@ object StudioTools {
                 "aspect" to enumOf("Default full (whole screen)", SlideAspect.entries.map { it.name.lowercase() }))),
     )
 
-    suspend fun call(name: String, args: JSONObject, media: List<Media>, data: GalleryData): JSONObject = when (name) {
+    suspend fun call(name: String, args: JSONObject, media: List<Media>, seen: List<Media>, data: GalleryData): JSONObject = when (name) {
         "gallery_bursts" -> {
             val bursts = Bursts.find(media, data.keptBursts())
             JSONObject().put("total", bursts.size).put("bursts", JSONArray(bursts.take(limit(args)).map { b ->
                 JSONObject().put("id", b.id).put("count", b.items.size).put("cover", b.cover.key).put("taken", Instant.ofEpochMilli(b.items.first().takenAt).toString())
-                    .put("album", b.cover.folder).put("ids", JSONArray(b.items.map { it.key }))
+                    .put("album", Veil.folder(b.cover.folder)).put("ids", JSONArray(b.items.map { it.key }))
             }))
         }
         "gallery_burst_keep" -> {
@@ -112,31 +113,8 @@ object StudioTools {
         "gallery_year_cover" -> JSONObject().put("years", JSONArray(AlbumRules.years(media, data.favorites(), data.albumPrefs().covers).map {
             JSONObject().put("year", it.year).put("count", it.count).put("cover", describe(it.cover, data))
         }))
-        "gallery_album_cover" -> {
-            val album = args.optString("album").trim().ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "album is required.") }
-            val (pinned, more) = Library.albums(media, data.favorites())
-            if (!album.startsWith("year:") && (pinned + more).none { it.id == album }) throw ToolFailure("NOT_FOUND", "No album $album.")
-            val photo = args.optString("photo").takeIf { it.isNotBlank() }?.let { find(media, args, "photo") }
-            val prefs = data.albumPrefs()
-            data.setAlbumPrefs(prefs.copy(covers = if (photo == null) prefs.covers - album else prefs.covers + (album to photo.key)))
-            JSONObject().put("album", album).put("cover", photo?.key ?: "automatic")
-        }
-        "gallery_album_set_visible" -> {
-            val album = args.optString("album")
-            if (Library.albums(media, data.favorites()).second.none { it.id == album }) throw ToolFailure("NOT_FOUND", "No folder album $album.")
-            if (!args.has("visible")) throw ToolFailure("INVALID_ARGUMENT", "visible (true/false) is required.")
-            data.setAlbumPrefs(AlbumRules.setOthers(data.albumPrefs(), album, !args.getBoolean("visible")))
-            JSONObject().put("album", album).put("in_others", !args.getBoolean("visible"))
-        }
-        "gallery_album_reorder" -> {
-            val sort = runCatching { AlbumSort.valueOf(args.optString("sort").uppercase()) }.getOrElse { throw ToolFailure("INVALID_ARGUMENT", "sort is count, name, newest, oldest or custom.") }
-            val order = strings(args, "order")
-            if (sort == AlbumSort.CUSTOM && order.isEmpty()) throw ToolFailure("INVALID_ARGUMENT", "custom needs order.")
-            data.setAlbumPrefs(data.albumPrefs().copy(sort = sort, order = if (sort == AlbumSort.CUSTOM) order else data.albumPrefs().order))
-            JSONObject().put("sort", sort.name.lowercase()).put("order", JSONArray(order))
-        }
         "gallery_places" -> {
-            val found = data.places()
+            val found = data.places().let { all -> val here = media.mapTo(HashSet()) { it.key }; all.filterKeys { it in here } }     // not those moved to the vault
             val places = Places.group(media, found.filterValues { it != null }.mapValues { it.value!! })
             JSONObject().put("photos_read", found.size).put("total", places.size).put("places", JSONArray(places.take(limit(args)).map { p ->
                 JSONObject().put("id", p.id).put("latitude", p.latitude).put("longitude", p.longitude).put("label", ExifText.coordinates(p.latitude, p.longitude, digits = 2))
@@ -189,7 +167,7 @@ object StudioTools {
         else -> { // gallery_slideshow
             val memory = args.optString("memory").takeIf { it.isNotBlank() }
             val items = if (memory != null) memories(media, data).firstOrNull { it.id == memory }?.items ?: throw ToolFailure("NOT_FOUND", "No memory $memory.")
-                else Library.filter(media, data.favorites(), args.optString("album").takeIf { it.isNotBlank() })
+                else Library.filter(seen, data.favorites(), args.optString("album").takeIf { it.isNotBlank() })
             val theme = runCatching { SlideTheme.valueOf(args.optString("theme", "classic").uppercase()) }.getOrElse { throw ToolFailure("INVALID_ARGUMENT", "theme is classic, light or film.") }
             val aspect = runCatching { SlideAspect.valueOf(args.optString("aspect", "full").uppercase()) }.getOrElse { throw ToolFailure("INVALID_ARGUMENT", "aspect is full, wide (16:9), tall (9:16) or square (1:1).") }
             val plan = Slideshow.plan(items, args.optInt("seconds", 3), Transition.KEN_BURNS).copy(theme = theme, aspect = aspect)
@@ -220,5 +198,5 @@ object StudioTools {
     private fun video(media: List<Media>, args: JSONObject) = find(media, args).also { if (!it.isVideo) throw ToolFailure("INVALID_ARGUMENT", "That is a photo, not a video.") }
 
     fun made(result: String?, code: String = "FAILED", message: String = "It could not be made on the phone.") =
-        JSONObject().put("saved", result ?: throw ToolFailure(code, message))
+        JSONObject().put("saved", Veil.folder(result ?: throw ToolFailure(code, message))).put("by_arka", true)
 }

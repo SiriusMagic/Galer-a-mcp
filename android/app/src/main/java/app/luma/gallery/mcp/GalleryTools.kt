@@ -4,6 +4,7 @@ import app.luma.gallery.data.AlbumPrefs
 import app.luma.gallery.data.ExifFacts
 import app.luma.gallery.data.Library
 import app.luma.gallery.data.Media
+import app.luma.gallery.data.Veil
 import app.luma.gallery.edit.CollageLayout
 import app.luma.gallery.edit.EditOp
 import app.luma.gallery.edit.ScanMode
@@ -19,12 +20,10 @@ import java.time.ZoneId
 interface GalleryData {
     suspend fun media(): List<Media>
     fun favorites(): Set<String>
-    fun setFavorite(key: String, on: Boolean)
     /** «Eliminado recientemente» (with when each expires). */
     suspend fun trash(): List<Media> = emptyList()
     /** Album order, «Otros» and covers; and the bursts kept whole. */
     fun albumPrefs(): AlbumPrefs = AlbumPrefs()
-    fun setAlbumPrefs(prefs: AlbumPrefs) {}
     fun keptBursts(): Set<String> = emptySet()
     /** What the camera wrote in a photo. */
     suspend fun exif(item: Media): ExifFacts? = null
@@ -33,27 +32,23 @@ interface GalleryData {
     /** Makes a new file (never touches the original); returns its name or folder, null if it failed. */
     suspend fun make(what: Making): String? = null
     /**
-     * Moves [items] into [album] (null: out of any album, into Pictures / Movies) once the person confirms on the
-     * phone (Android's write request); [from] is the album renamed, merged or removed, so its settings follow.
-     * Returns how many wait for that confirmation.
+     * Leaves a question for the person ([Confirm]); false when Luma can't ask (no notifications). There is no change of what
+     * exists in this interface: only the person's tap in Luma does it (`ui/AskDesk`).
      */
-    fun askMove(items: List<Media>, album: String?, from: String? = null): Int = 0
-    /** Copies [items] into [album] (new files; the originals stay). Returns how many were copied. */
-    suspend fun copy(items: List<Media>, album: String): Int = 0
-    /** «Encuadre sugerido» of a photo (box, score), best first. */
+    fun ask(confirm: Confirm): Boolean = false
+    /** Android lets files of other apps be moved or restored after asking (Android 11). */
+    val canWrite: Boolean get() = true
+    /** Few new files in a while, so an AI can't fill the phone. */
+    fun mayCreate(): Boolean = true
     /** The text of a QR code in a photo, null when it has none. */
     suspend fun readQr(item: Media): String? = null
+    /** «Encuadre sugerido» of a photo (box, score), best first. */
     suspend fun cropIdeas(item: Media, ratio: Float?): List<Pair<app.luma.gallery.edit.Box, Float>> = emptyList()
     /** «Encuadre sugerido» with its rule (thirds, centre, diagonal), best first; by default the thirds ones. */
     suspend fun cropProposals(item: Media, ratio: Float?): List<app.luma.gallery.edit.CropIdea> =
         cropIdeas(item, ratio).map { (b, s) -> app.luma.gallery.edit.CropIdea(b, s) }
     /** The photos whose original Luma kept before replacing them («Restaurar original»). */
     fun originals(): Set<String> = emptySet()
-    /**
-     * Asks the person on the phone to put [item]'s kept original back (Android's write confirmation first).
-     * False when no original is kept. Nothing is restored here.
-     */
-    fun askRestore(item: Media): Boolean = false
     /** The photo looked at on the phone (light, clipping, colour cast, what «Auto» would do, faces); null if unreadable. */
     suspend fun analyze(item: Media): app.luma.gallery.edit.PhotoLook? = null
 }
@@ -76,7 +71,8 @@ class ToolFailure(val code: String, message: String) : Exception(message)
 
 /**
  * Luma's MCP tools. The AI gets what is known about each photo (date, album, name, favorite), never the picture itself.
- * Tools that change something need a WRITE token; moving files also waits for the person on the phone.
+ * New files are made at once (named «… · Arka», few in a while). Whatever changes something the person already has is in
+ * [ASKING]: it only asks, and the person confirms inside Luma. Names go out through [Veil].
  */
 object GalleryTools {
     class Tool(val name: String, val description: String, val write: Boolean, val schema: JSONObject)
@@ -113,22 +109,59 @@ object GalleryTools {
             schema("id" to str("Photo id"), "favorite" to JSONObject().put("type", "boolean"), required = listOf("id", "favorite"))),
     )
 
-    val all: List<Tool> get() = base + StudioTools.all + AlbumTools.all + EditTools.all
+    /** They change what the person already has: they only ask ([Plan]). */
+    val ASKING = setOf("gallery_favorite", "gallery_album_cover", "gallery_album_set_visible", "gallery_album_reorder", "gallery_memory_remove", "gallery_copy",
+        "gallery_move", "gallery_album_rename", "gallery_album_merge", "gallery_album_delete", "gallery_edit_restore")
+    private const val ASKS = " It only ASKS (needs_confirmation): the person sees it in Luma and decides there; never say it is done. It answers CANNOT_ASK " +
+        "when Luma's notifications are off and TOO_MANY when several wait."
+
+    /** Lazy: the other lists are made with this object's helpers, so whichever loads first must not need the other. */
+    val all: List<Tool> by lazy {
+        (base + StudioTools.all + AlbumTools.all + EditTools.all).map { if (it.name in ASKING) Tool(it.name, it.description + ASKS, it.write, it.schema) else it }
+    }
 
     fun available(access: Access) = all.filter { !it.write || access == Access.WRITE }
 
     suspend fun call(name: String, args: JSONObject, access: Access, data: GalleryData): JSONObject {
         val tool = all.firstOrNull { it.name == name } ?: throw ToolFailure("UNKNOWN_TOOL", "No tool called $name.")
         if (tool.write && access != Access.WRITE) throw ToolFailure("READ_ONLY", "This token is read-only.")
+        val out = if (name in ASKING) ask(tool, args, data) else {
+            if (tool.write && !data.mayCreate()) throw ToolFailure("TOO_MANY", "Too many new files in a few minutes. Wait, or ask the person.")
+            run(name, args, data)
+        }
+        if ("••" in out.toString()) out.put("hidden", true).put("hidden_note", "Something that looks like a code, password or key was hidden (••••). The person sees it in Luma; do not ask for it.")
+        return out
+    }
+
+    /** Works out [tool] and leaves the question; nothing changes here. */
+    private suspend fun ask(tool: Tool, args: JSONObject, data: GalleryData): JSONObject {
+        val names = tool.schema.getJSONObject("properties").keys().asSequence().filter(args::has).toList()
+        if (names.any { n -> (args.optJSONArray(n)?.length() ?: 0) > Plan.MAX_IDS }) throw ToolFailure("INVALID_ARGUMENT", "At most ${Plan.MAX_IDS} at a time.")
+        val clean = JSONObject(args, names.toTypedArray())
+        if (clean.toString().length > MAX_ASK) throw ToolFailure("INVALID_ARGUMENT", "The request is too long.")
+        val plan = Plan.of(tool.name, clean, data)
+        val out = JSONObject().put("done", false).put("asked", !plan.empty).put("confirm_on_phone", !plan.empty).put("waiting_confirmation", if (plan.empty) 0 else plan.items.size)
+        plan.album?.let { out.put("album", it) }
+        if (plan.there > 0) out.put("already_there", plan.there)
+        if (tool.name == "gallery_album_delete") out.put("photos_kept", true)
+        if (plan.empty) return out.put("unchanged", true)
+        if (!data.ask(Confirm(Confirm.id(), tool.name, clean, System.currentTimeMillis())))
+            throw ToolFailure("CANNOT_ASK", "Luma cannot show notifications, so it cannot ask. The person can turn them on for Luma, or do it there.")
+        return out.put("needs_confirmation", true).put("note", "Nothing changed yet. The person has a notification that opens Luma, where it is confirmed. Don't say it is done.")
+    }
+
+    private suspend fun run(name: String, args: JSONObject, data: GalleryData): JSONObject {
         val media = data.media()
-        if (StudioTools.all.any { it.name == name }) return StudioTools.call(name, args, media, data)
+        /** The same photos with the names that may leave: what is searched, filtered by album and listed. */
+        val seen = Veil.all(media)
+        if (StudioTools.all.any { it.name == name }) return StudioTools.call(name, args, media, seen, data)
         if (AlbumTools.all.any { it.name == name }) return AlbumTools.call(name, args, media, data)
         if (EditTools.all.any { it.name == name }) return EditTools.call(name, args, media, data)
         return when (name) {
             "gallery_search" -> {
                 val query = args.optString("query").trim().take(200).ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "query is required.") }
                 val phrase = Phrase.parse(query)
-                val found = Phrase.search(query, media, data.favorites())
+                val found = Phrase.search(query, seen, data.favorites())
                 val words = ContentSearch.tokens(phrase.words.joinToString(" "))
                 JSONObject().put("query", query).put("total", found.size)
                     .put("understood", JSONObject().put("words", JSONArray(phrase.words)).put("from", phrase.from?.toString() ?: JSONObject.NULL)
@@ -136,17 +169,17 @@ object GalleryTools {
                         .put("favorites", phrase.favorites).put("screenshots", phrase.screenshots))
                     .put("results", JSONArray(found.take(limit(args)).map { describe(it, data).put("matched", JSONArray(words + phrase.understood)) }))
             }
-            "gallery_recent" -> list(media, args, data, null)
+            "gallery_recent" -> list(seen, args, data, null)
             "gallery_by_date" -> {
                 val from = day(args.optString("from"), "from")
                 val to = args.optString("to").takeIf { it.isNotBlank() }?.let { day(it, "to") } ?: from
                 if (to.isBefore(from)) throw ToolFailure("INVALID_ARGUMENT", "to is before from.")
                 val zone = ZoneId.systemDefault()
-                list(media, args, data) { m -> Instant.ofEpochMilli(m.takenAt).atZone(zone).toLocalDate().let { !it.isBefore(from) && !it.isAfter(to) } }
+                list(seen, args, data) { m -> Instant.ofEpochMilli(m.takenAt).atZone(zone).toLocalDate().let { !it.isBefore(from) && !it.isAfter(to) } }
                     .put("from", from.toString()).put("to", to.toString())
             }
             "gallery_albums" -> {
-                val (pinned, more) = Library.albums(media, data.favorites())
+                val (pinned, more) = Library.albums(seen, data.favorites())
                 JSONObject().put("albums", JSONArray((pinned + more).map { JSONObject().put("name", it.id).put("count", it.count) }))
             }
             "gallery_info" -> {
@@ -155,15 +188,10 @@ object GalleryTools {
                     .apply { if (item.isVideo) put("duration", Library.duration(item.durationMs)) }
                     .apply { if (!item.isVideo) data.exif(item)?.let { put("exif", StudioTools.exif(it)) } }
             }
-            "gallery_stats" -> {
+            else -> { // gallery_stats
                 JSONObject().put("photos", media.count { !it.isVideo }).put("videos", media.count { it.isVideo })
-                    .put("albums", Library.albums(media, data.favorites()).second.size).put("favorites", data.favorites().size)
-            }
-            else -> { // gallery_favorite
-                val item = find(media, args)
-                if (!args.has("favorite")) throw ToolFailure("INVALID_ARGUMENT", "favorite (true/false) is required.")
-                data.setFavorite(item.key, args.getBoolean("favorite"))
-                JSONObject().put("id", item.key).put("favorite", args.getBoolean("favorite"))
+                    .put("albums", Library.albums(media, data.favorites()).second.size)
+                    .put("favorites", data.favorites().let { f -> media.count { it.key in f } })
             }
         }
     }
@@ -191,7 +219,10 @@ object GalleryTools {
         return media.firstOrNull { it.key == id } ?: throw ToolFailure("NOT_FOUND", "No photo or video with id $id.")
     }
 
-    fun describe(item: Media, data: GalleryData) = JSONObject().put("id", item.key).put("name", item.name)
+    /** A question's arguments are kept until it is answered. */
+    private const val MAX_ASK = 20_000
+
+    fun describe(item: Media, data: GalleryData) = Veil.of(item).let { item -> JSONObject().put("id", item.key).put("name", item.name)
         .put("type", if (item.isVideo) "video" else "photo").put("taken", Instant.ofEpochMilli(item.takenAt).toString())
-        .put("album", item.folder).put("favorite", item.key in data.favorites())
+        .put("album", item.folder).put("favorite", item.key in data.favorites()) }
 }

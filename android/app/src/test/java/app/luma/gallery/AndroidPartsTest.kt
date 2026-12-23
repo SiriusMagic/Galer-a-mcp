@@ -178,4 +178,16 @@ class AndroidPartsTest {
         assertNull(MediaWriter(context) { fake2 }.exportPdf(listOf(video), "Nada"))
         assertTrue(PdfPages.pick(shots.reversed() + video).map { it.key } == listOf("i3", "i2", "i1"))
     }
+
+    /** What an AI made says so in its name; what the person makes doesn't, and the original stays as it was. */
+    @Test fun whatArkaMakesSaysSo() = runBlocking {
+        val fake = FakePdf(); val a = existing(1, "playa.jpg", "Viajes", byteArrayOf(1, 2, 3))
+        val arka = MediaWriter(context, mark = " · Arka") { fake }
+        fun last() = store.rows.values.last().getAsString(MediaStore.MediaColumns.DISPLAY_NAME)
+        arka.saveEdited(a, photo(10, 10)); assertEquals("playa editada · Arka.jpg", last())
+        arka.saveJpeg(photo(10, 10), "Collage 2026", "Collages"); assertEquals("Collage 2026 · Arka.jpg", last())
+        arka.pdf(1, "Luma") { photo(10, 10) }; assertEquals("Luma · Arka.pdf", last())
+        MediaWriter(context).saveEdited(a, photo(10, 10)); assertEquals("playa editada.jpg", last())
+        assertTrue(store.bytes(a.uri).contentEquals(byteArrayOf(1, 2, 3)))
+    }
 }

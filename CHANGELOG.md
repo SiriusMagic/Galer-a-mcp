@@ -1,3 +1,48 @@
+# Luma 1.1.1: Arka propone, tú confirmas dentro de Luma
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador, con fotos inventadas y ataques simulados.
+>
+> **Reduce el riesgo, no lo elimina.** Los códigos se reconocen por patrones: una clave que parece una palabra normal, sin nada
+> que la anuncie («clave», «PIN»…), puede salir en el nombre de una foto. La cámara, la fecha y el **lugar (GPS)** de tus fotos
+> salen tal cual si la IA los pide y diste ese permiso. Una app con permiso de **accesibilidad** puede leer la pantalla y tocar
+> por ti, y una con permiso de **fotos** puede verlas sin pasar por aquí: contra eso Luma no puede hacer nada.
+
+**Lo que pide la IA**
+- **Todo lo que cambia algo tuyo se confirma dentro de Luma:** marcar favoritas, portadas, «Otros», orden de álbumes, quitar de
+  una memoria, copiar, mover, renombrar, fusionar o quitar un álbum y restaurar un original. Antes, los cinco primeros y copiar
+  pasaban solos.
+- Ves cada foto afectada, con su nombre, álbum y día, y cómo quedará. Si algo cambia después de verlo, no se hace nada. Los
+  caracteres invisibles se ven como «�».
+- Mover y restaurar piden después la confirmación de Android, como antes. Antes esa era la única, y salía sola sobre Luma sin
+  decir que lo pedía Arka.
+- La notificación solo abre Luma: no tiene botones que actúen ni dice qué foto o álbum es. Como mucho 3 peticiones esperando y
+  5 cada diez minutos (`TOO_MANY`); caducan en 15 minutos. Sin notificaciones, la IA no puede pedir nada (`CANNOT_ASK`).
+- **Crear archivos nuevos sigue siendo inmediato** (editar una copia, collage, GIF, recorte, escáner, PDF, foto sin movimiento),
+  porque no toca el original: ahora llevan « · Arka» en el nombre y como mucho son 20 cada diez minutos.
+- La IA sigue sin poder eliminar, reemplazar ni compartir fotos: no hay herramienta.
+
+**Lo que puede leer**
+- **Nombres de fotos y álbumes pasan por el detector de códigos de SMS:** salen como `••••` y la respuesta lo dice (`hidden`).
+  Dentro de un álbum llamado «Contraseñas» se tapa el nombre entero. Los nombres que pone la cámara no se tocan.
+- **Un QR suele ser una llave:** la clave del Wi-Fi, los enlaces para entrar en una cuenta y las semillas de verificación salen
+  tapados. En Luma los sigues viendo enteros.
+- Buscar mira lo mismo que sale, así que probar cifras no sirve para adivinar un código. Un álbum con el nombre tapado
+  responde igual que uno que no existe.
+- Las fotos que pasaste a la Bóveda ya no cuentan en las favoritas ni en los lugares que ve la IA. Sus archivos y nombres
+  nunca salieron.
+
+**Fallos corregidos**
+- El límite de 120 peticiones por minuto de Arka no llegaba a actuar.
+- Se comprobó que ninguna app puede mover, borrar, compartir ni abrir la Bóveda sin tu toque.
+
+**Conexión con Arka**
+- **Solo tú la enciendes, dentro de Luma** (Ajustes › Conexión IPC con Gateway Hub). Arka solo puede pedirlo con una
+  notificación que abre esa pantalla. Al encenderla, Luma pide una vez el permiso de **notificaciones** (nuevo).
+- **Dura 1, 7 o 30 días** (7 de fábrica). **Al actualizar queda apagada** y la app lo explica una vez.
+- **Toda petición va firmada**, siempre. Las versiones de Arka que no firman (0.8.3 y anteriores) dejan de funcionar.
+
+Mismo `applicationId` y misma firma que 1.1.0: se instala encima. Sin librerías nuevas ni permiso de internet.
+
 # Luma 1.1.0: editor completo y «IA» local sin modelos
 
 Todo se calcula en el teléfono con código propio: sin internet, sin modelos de IA descargados ni incluidos y sin

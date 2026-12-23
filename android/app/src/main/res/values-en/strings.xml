@@ -28,7 +28,7 @@
     <string name="album_camera">Camera</string>
     <string name="album_videos">Videos</string>
     <string name="album_screenshots">Screenshots</string>
-    <string name="privacy_text">Your photos never leave the phone. No ads, no cloud copies. Only if you turn on the link with Arka (Gateway Hub) can your AI query data about your photos (never the images), make edited copies and ask to move photos or restore an original; moving and restoring always wait for your confirmation on the phone, and your AI cannot replace or delete photos. Editing is worked out on the phone, with no downloaded models. Before replacing a photo, Luma keeps the original in its private folder so it can be restored; it goes away with the app.</string>
+    <string name="privacy_text">Your photos never leave the phone. No ads, no cloud copies. Only if you turn on the connection with Gateway Hub inside Luma, and for the days you choose, can Arka (signed by the same developer) look up data about your photos (name, date, album, camera data and place, and the text of a QR code if it asks; never the pictures), with the codes and passwords it recognises hidden, and make new files with «Arka» in their name. Marking favorites, copying, moving, arranging albums or restoring an original it can only ask for, and you confirm it here; it cannot replace or delete photos. Editing is worked out on the phone, with no downloaded models. Before replacing a photo, Luma keeps the original in its private folder so it can be restored; it goes away with the app.</string>
     <plurals name="selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -408,4 +408,43 @@
     <string name="restore_original">Restore original</string>
     <string name="restore_original_done">The original photo was restored</string>
     <string name="save_replace_needs_11">Replacing the original needs Android 11 or later: a copy was saved.</string>
+
+    <!-- What an AI asks, answered only here (1.1.1). -->
+    <string name="channel_arka">Arka\'s requests</string>
+    <string name="ask_hint">Tap to see it whole in Luma and decide. Unless you confirm it, nothing changes.</string>
+    <string name="ask_favorite">Arka wants to change your favorites</string>
+    <string name="ask_cover">Arka wants to change a cover</string>
+    <string name="ask_albums">Arka wants to arrange your albums</string>
+    <string name="ask_memory">Arka wants to change a memory</string>
+    <string name="ask_copy">Arka wants to copy photos or videos</string>
+    <string name="ask_move">Arka wants to move photos or videos</string>
+    <string name="ask_rename">Arka wants to rename an album</string>
+    <string name="ask_merge">Arka wants to join two albums</string>
+    <string name="ask_ungroup">Arka wants to remove an album</string>
+    <string name="ask_restore">Arka wants to restore an original</string>
+    <string name="ask_favorite_on">It will be a favorite</string>
+    <string name="ask_favorite_off">It will no longer be a favorite</string>
+    <string name="ask_copy_to">They are copied to the album «%1$s». The originals stay where they are.</string>
+    <string name="ask_from">Album: «%1$s»</string>
+    <string name="ask_move_to">They go to the album «%1$s»</string>
+    <string name="ask_move_out">The album disappears. Its photos and videos stay in Photos, out of any album.</string>
+    <string name="ask_android">After you confirm, Android will ask you again.</string>
+    <string name="ask_restore_text">The photo Luma kept before replacing it comes back. The current edit is lost.</string>
+    <string name="ask_album">Album: %1$s</string>
+    <string name="ask_cover_auto">Automatic cover</string>
+    <string name="ask_to_others">It goes to «Other albums». Nothing is deleted.</string>
+    <string name="ask_from_others">It returns to the main list</string>
+    <string name="ask_memory_out">They leave this memory. They stay in your gallery.</string>
+    <string name="ask_memory_back">They return to this memory</string>
+    <string name="ask_items">Photos and videos: %1$d</string>
+    <string name="ask_video">video</string>
+    <string name="ask_now">Now</string>
+    <string name="ask_then">It will be</string>
+    <string name="ask_yes">Confirm</string>
+    <string name="ask_no">No</string>
+    <string name="ask_gone">That request is no longer there. Ask for it again if you need it.</string>
+    <string name="ask_changed">Nothing was done: something changed after it was shown to you. Ask for it again.</string>
+    <string name="ask_failed">It could not be done. Check your photos.</string>
+    <string name="ask_editing">Finish what you are doing and you will see what Arka asks.</string>
+    <string name="ask_done">Done</string>
 </resources>
