@@ -1,3 +1,30 @@
+# Luma 1.4.0: la Bóveda, cifrada de verdad
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador y se usó en un emulador de Android 11 con PIN. Falta probar la
+> huella y los chips de seguridad de cada marca.
+
+Hasta ahora la Bóveda guardaba las fotos en la carpeta privada de Luma, pero **sin cifrar**: la huella solo tapaba la pantalla.
+- **Cifrado de verdad:** la foto, su miniatura, su nombre y su álbum. Quien copie los archivos no puede leer nada.
+- **La clave la guarda el chip de seguridad del teléfono**, y solo la suelta justo después de tu huella, PIN, patrón o contraseña.
+- **Código de rescate:** 28 letras y números para escribir en papel. Si quitas el bloqueo de pantalla, Android destruye la clave y solo
+  ese código abre la Bóveda. Se puede volver a ver desde dentro. **Sin clave y sin código, lo oculto no se recupera.**
+- **Lo que ya tenías oculto se cifra solo** la primera vez que abras la Bóveda, después de anotar el código.
+- Antes de borrar el original, Luma vuelve a leer lo cifrado y comprueba que es igual.
+- Sin capturas de pantalla dentro de la Bóveda, ni imagen suya en las apps recientes.
+- Un desbloqueo facial sencillo ya no abre la Bóveda: Android solo entrega la clave con una huella o cara «fuerte», o con el PIN.
+
+**Arreglado:** al ocultar dos fotos con el mismo nombre, si una no se podía copiar se borraban los dos originales. Al ocultar una foto
+editada, la copia de antes de la edición se quedaba en Luma; ahora se borra.
+
+**No protege** de quien sabe tu PIN o usa el teléfono con la Bóveda abierta. Si desinstalas Luma, lo oculto se borra.
+
+**Cómo:** el formato es age v1, abierto y conocido (X25519 y ChaCha20-Poly1305), escrito en Rust; las pruebas lo abren con otra
+biblioteca, `age`. En el ordenador, 50 MB se cifran y comprueban en 0,13 s.
+
+**Arka:** sin herramienta ni intención, a propósito: lo que ocultas no se le cuenta a ninguna IA, ni siquiera cuántas son.
+
+Mismo `applicationId` y misma firma que 1.3.0: se instala encima. Sin permisos nuevos.
+
 # Luma 1.3.0: buscar por lo que se ve (con el complemento Búsqueda de Galería 1.0.0)
 
 > **No probado en un teléfono real.** Pasa las pruebas en el ordenador y se abrió en un emulador de Android 11. Falta saber cuánto

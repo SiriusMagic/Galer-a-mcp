@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 
 /**
  * The Rust engine (`android/motor`): what a photo looks like in 128 bytes, which ones look alike, the BLAKE3 of a file, and which
- * photos are closest to a phrase.
+ * photos are closest to a phrase; and it seals and opens what is in the vault ([Vault]).
  * It opens nothing: Kotlin gives it Android's thumbnail or a file already open. null when it could not.
  */
 internal object Motor {
@@ -14,6 +14,15 @@ internal object Motor {
     @JvmStatic private external fun contenido(fd: Int, tope: Long): ByteArray?
     @JvmStatic private external fun cercania(frase: ByteArray, fotos: ByteArray): FloatArray?
     @JvmStatic private external fun parecidas(huellas: ByteArray, ms: LongArray, capturas: ByteArray): IntArray?
+
+    // The vault: a 16-byte seed opens; the 32-byte public key that comes from it only seals. Files are given open; -1 or null: it failed.
+    @JvmStatic external fun sella(de: Int, a: Int, publica: ByteArray): Long
+    @JvmStatic external fun abre(de: Int, a: Int, semilla: ByteArray): Long
+    @JvmStatic external fun sellaBytes(claro: ByteArray, publica: ByteArray): ByteArray?
+    @JvmStatic external fun abreBytes(cerrado: ByteArray, semilla: ByteArray): ByteArray?
+    @JvmStatic external fun publica(semilla: ByteArray): ByteArray?
+    @JvmStatic external fun codigo(semilla: ByteArray): ByteArray?
+    @JvmStatic external fun semilla(codigo: ByteArray): ByteArray?
 
     /** Size of a print, in bytes. */
     const val PRINT = 128

@@ -33,6 +33,12 @@ class GalleryActions(
     val pdf: suspend (List<Media>) -> Boolean = { false },
     /** Asks for the phone's lock, then opens the vault. */
     val openVault: () -> Unit = {},
+    /** The rescue code: written down, typed back, and shown again. */
+    val codeWritten: () -> Unit = {},
+    val rescueVault: (String) -> Unit = {},
+    val showCode: () -> Unit = {},
+    /** The small picture of a hidden item. */
+    val hiddenPicture: suspend (app.luma.gallery.data.Hidden) -> android.graphics.Bitmap? = { null },
     val unhide: (List<app.luma.gallery.data.Hidden>) -> Unit = {},
     val eraseHidden: (List<app.luma.gallery.data.Hidden>) -> Unit = {},
     /** Detalles: what the camera wrote in a photo. */

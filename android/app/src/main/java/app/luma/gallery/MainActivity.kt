@@ -48,6 +48,7 @@ import com.zirakusa.familia.hub.HubIpc
 import app.luma.gallery.ui.GalleryActions
 import app.luma.gallery.ui.GalleryState
 import app.luma.gallery.ui.LumaApp
+import app.luma.gallery.ui.VaultDesk
 import app.luma.gallery.ui.theme.LumaTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -84,7 +85,6 @@ class MainActivity : FragmentActivity() {
         McpMode.load(this)
         state = GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
             albumSettings.keptBursts, { albumSettings.keptBursts = it }, albumSettings.keptTwins, { albumSettings.keptTwins = it }).apply { places = placeIndex.read() }
-        lockOnStop = state::lockVault
         state.asks.run {
             pending = AskNotes.pending(this@MainActivity); data = LiveData(this@MainActivity, fresh = true)
             original = { writer.originals.kept(it.key) }
@@ -112,7 +112,7 @@ class MainActivity : FragmentActivity() {
                 fun reload() = scope.launch {
                     if (!granted) return@launch
                     state.show(source.load(), if (Build.VERSION.SDK_INT >= 30) source.load(trashed = true) else emptyList())
-                    state.showHidden(withContext(Dispatchers.IO) { vault.list() })
+                    state.showHidden(vault.list())
                 }
                 // «Buscar por lo que se ve»: with Luma in front, the add-on goes on with the photos it has not read (once the person asked).
                 var sightAgain by remember { mutableIntStateOf(0) }
@@ -147,6 +147,15 @@ class MainActivity : FragmentActivity() {
                     confirm.launch(IntentSenderRequest.Builder(request.intentSender).build())
                 }
                 fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+                val desk = remember {
+                    VaultDesk(vault, state, scope, { then -> VaultLock.ask(this, then) { say(getString(R.string.vault_needs_lock)) } }) { text, n -> say(if (n == null) getString(text) else getString(text, n)) }
+                        .also { lockOnStop = it::left }
+                }
+                // Out of the vault by any way: its key leaves the memory. Inside, no screenshots, and nothing in the recent apps.
+                LaunchedEffect(state.vaultOpen) { if (!state.vaultOpen) vault.lock() }
+                LaunchedEffect(state.page) {
+                    if (state.page == Page.VAULT) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 /**
                  * A move of whole albums (Renombrar, Fusionar, «Quitar solo el álbum») or one an AI asked for and the person
                  * confirmed: Android asks, then the files move and the settings of the album [from] follow.
@@ -277,13 +286,18 @@ class MainActivity : FragmentActivity() {
                     },
                     moveAlbum = { from, items, album -> moveAsked(items, album, from) },
                     hide = { items ->
-                        scope.launch {
-                            val added = vault.hide(items.map { it to writer.mime(it) }) { contentResolver.openInputStream(it) }
-                            val done = items.filter { m -> added.any { it.name == m.name } }
+                        fun put() = scope.launch {
+                            val pairs = vault.hide(items.map { it to writer.mime(it) }, { contentResolver.loadThumbnail(it.uri, android.util.Size(Vault.SMALL, Vault.SMALL), null) }) { contentResolver.openFileDescriptor(it, "r") }
+                            val added = pairs.map { it.second }; val done = pairs.map { it.first }
+                            if (done.size < items.size) say(getString(R.string.vault_not_in, items.size - done.size))
                             if (Build.VERSION.SDK_INT >= 30 && done.isNotEmpty()) ask(MediaStore.createDeleteRequest(contentResolver, uris(done))) { ok ->
-                                if (ok) say(resources.getQuantityString(R.plurals.hidden_done, done.size, done.size)) else vault.erase(added) // cancelled: nothing hidden
+                                if (ok) {
+                                    done.forEach { writer.originals.forget(it.key) } // a copy from before an edit would stay without encryption
+                                    say(resources.getQuantityString(R.plurals.hidden_done, done.size, done.size))
+                                } else vault.erase(added) // cancelled: nothing hidden
                             } else { vault.erase(added); reload() }
                         }
+                        if (vault.ready) put() else desk.open { put() } // the first time: the rescue code goes before
                     },
                     pdf = { items ->
                         val pdf = writer.exportPdf(items, "Luma " + java.time.LocalDateTime.now().toString().take(16).replace(':', '-'))
@@ -314,7 +328,7 @@ class MainActivity : FragmentActivity() {
                     },
                     widgetOn = { albumSettings.widget },
                     setWidgetOn = { app.luma.gallery.widget.FeaturedWidget.setOn(this, it) },
-                    openVault = { VaultLock.ask(this, { state.unlockVault() }) { say(getString(R.string.vault_needs_lock)) } },
+                    openVault = { desk.open() }, codeWritten = desk::written, rescueVault = desk::rescue, showCode = desk::showCode, hiddenPicture = vault::picture,
                     unhide = { list -> scope.launch { vault.restore(list).let { n -> say(resources.getQuantityString(R.plurals.unhidden, n, n)) }; reload() } },
                     eraseHidden = { list -> scope.launch { vault.erase(list); reload() } },
                     openArka = ::openArka,

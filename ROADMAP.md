@@ -17,6 +17,7 @@
 - 1.1.1: la IA propone y la persona confirma dentro de Luma; conexión firmada y con caducidad; códigos tapados.
 - 1.2.0: «Duplicadas y parecidas» con motor en Rust.
 - 1.3.0: «Buscar por lo que se ve», con el modelo en un complemento aparte (Búsqueda de Galería).
+- 1.4.0: la Bóveda, cifrada de verdad, con código de rescate.
 
 ## Pendiente
 - Medir «Preparar» en teléfonos reales: segundos por foto, calor y batería (el modelo solo se ha medido en un ordenador).

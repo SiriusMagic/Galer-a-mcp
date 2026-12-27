@@ -10,7 +10,9 @@ use jni::objects::{JByteArray, JClass, JIntArray, JLongArray};
 use jni::sys::{jbyteArray, jfloatArray, jint, jintArray, jlong};
 use jni::JNIEnv;
 
-use crate::{cercania, contenido::contenido, huella, parejas};
+use zeroize::Zeroizing;
+
+use crate::{boveda, cercania, contenido::contenido, huella, parejas};
 
 fn seguro<T>(hace: impl FnOnce() -> Option<T>) -> Option<T> { catch_unwind(AssertUnwindSafe(hace)).ok().flatten() }
 fn bytes(env: &JNIEnv, b: Option<Vec<u8>>) -> jbyteArray { b.and_then(|b| env.byte_array_from_slice(&b).ok()).map_or(std::ptr::null_mut(), |a| a.into_raw()) }
@@ -62,4 +64,77 @@ pub extern "system" fn Java_app_luma_gallery_data_Motor_cercania(env: JNIEnv, _:
         cercania::cercania(&lee(&frase)?, &lee(&fotos)?)
     });
     r.and_then(|g| { let a = env.new_float_array(g.len() as i32).ok()?; env.set_float_array_region(&a, 0, &g).ok()?; Some(a.into_raw()) }).unwrap_or(std::ptr::null_mut())
+}
+
+// La Bóveda. Los archivos los abre y los cierra Kotlin; -1 o `null` si no se pudo.
+
+fn clave<const N: usize>(env: &JNIEnv, a: &JByteArray) -> Option<Zeroizing<[u8; N]>> {
+    if env.get_array_length(a).ok()? as usize != N { return None }
+    let mut b = Zeroizing::new([0i8; N]);
+    env.get_byte_array_region(a, 0, &mut b[..]).ok()?;
+    let mut k = Zeroizing::new([0u8; N]);
+    k.iter_mut().zip(b.iter()).for_each(|(x, y)| *x = *y as u8);
+    Some(k)
+}
+fn prestado(fd: jint) -> Option<ManuallyDrop<std::fs::File>> { (fd >= 0).then(|| ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(fd) })) }
+
+/// Cierra el archivo, lo guarda en el disco y comprueba leyéndolo que quedó bien (`a` tiene que poder leerse).
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_sella(env: JNIEnv, _: JClass, de: jint, a: jint, publica: JByteArray) -> jlong {
+    seguro(|| {
+        let (de, a, p) = (prestado(de)?, prestado(a)?, clave(&env, &publica)?);
+        boveda::sella_seguro(&mut &*de, &mut &*a, &p, |_| a.sync_all()).ok()
+    }).map_or(-1, |n| n as jlong)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_abre(env: JNIEnv, _: JClass, de: jint, a: jint, semilla: JByteArray) -> jlong {
+    seguro(|| {
+        let (de, a, s) = (prestado(de)?, prestado(a)?, clave(&env, &semilla)?);
+        let n = boveda::abre(&mut &*de, &mut &*a, &s).ok()?;
+        a.sync_all().ok()?;
+        Some(n)
+    }).map_or(-1, |n| n as jlong)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_sellaBytes(env: JNIEnv, _: JClass, claro: JByteArray, publica: JByteArray) -> jbyteArray {
+    let r = seguro(|| {
+        let (d, p) = (Zeroizing::new(env.convert_byte_array(&claro).ok()?), clave(&env, &publica)?);
+        let mut v = Vec::with_capacity(d.len() + 256);
+        boveda::sella(&mut &d[..], &mut v, &p).ok()?;
+        Some(v)
+    });
+    bytes(&env, r)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_abreBytes(env: JNIEnv, _: JClass, cerrado: JByteArray, semilla: JByteArray) -> jbyteArray {
+    let r = seguro(|| {
+        let (d, s) = (env.convert_byte_array(&cerrado).ok()?, clave(&env, &semilla)?);
+        let mut v = Vec::with_capacity(d.len());
+        boveda::abre(&mut &d[..], &mut v, &s).ok()?;
+        Some(v)
+    });
+    bytes(&env, r)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_publica(env: JNIEnv, _: JClass, semilla: JByteArray) -> jbyteArray {
+    let r = seguro(|| clave(&env, &semilla).map(|s| boveda::publica(&s).to_vec()));
+    bytes(&env, r)
+}
+
+/// El código de rescate (ASCII) de una semilla.
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_codigo(env: JNIEnv, _: JClass, semilla: JByteArray) -> jbyteArray {
+    let r = seguro(|| clave(&env, &semilla).map(|s| boveda::codigo(&s).into_bytes()));
+    bytes(&env, r)
+}
+
+/// La semilla de un código escrito a mano (UTF-8), o `null` si está mal copiado.
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_semilla(env: JNIEnv, _: JClass, codigo: JByteArray) -> jbyteArray {
+    let r = seguro(|| { let c = Zeroizing::new(env.convert_byte_array(&codigo).ok()?); boveda::semilla(std::str::from_utf8(&c).ok()?).map(|s| s.to_vec()) });
+    bytes(&env, r)
 }

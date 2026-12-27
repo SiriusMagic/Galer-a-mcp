@@ -23,8 +23,8 @@ android {
         applicationId = "app.luma.gallery"
         minSdk = 29 // RELATIVE_PATH (albums by folder) and scoped storage
         targetSdk = 36
-        versionCode = 27
-        versionName = "1.3.0"
+        versionCode = 28
+        versionName = "1.4.0"
         // Native code only for 64-bit ARM phones (all recent ones): the engine in android/motor.
         ndk { abiFilters += abi }
     }

@@ -65,12 +65,17 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             state.page == Page.MEMORIES && state.memory == null -> MemoriesScreen(state.memories, { state.openMemory(it) }) {
                 Header(stringResource(R.string.memories), null) { settings() }
             }
-            state.page == Page.VAULT && state.vaultOpen -> VaultScreen(state.hidden, state.vaultPicked, state::pickHidden) {
+            state.page == Page.VAULT && state.vaultStep != null -> state.vaultStep?.let { step ->
+                VaultCodeScreen(step, { if (state.vaultOpen) state.showVaultStep(null) else actions.codeWritten() }, actions.rescueVault) {
+                    Header(stringResource(R.string.vault), { state.back() }) {}
+                }
+            }
+            state.page == Page.VAULT && state.vaultOpen -> VaultScreen(state.hidden, state.vaultPicked, state::pickHidden, actions.hiddenPicture, actions.showCode) {
                 Header(stringResource(R.string.vault), { state.back() }) {}
             }
             else -> Grid(state, actions, select, settings)
         }
-        if (hasPermission && state.page != Page.SETTINGS) Bars(state, actions) { toAlbum = it; naming = false }
+        if (hasPermission && state.page != Page.SETTINGS && state.vaultStep == null) Bars(state, actions) { toAlbum = it; naming = false }
     }
     toAlbum?.let { items ->
         val folders = state.albums.second.map { it.name }

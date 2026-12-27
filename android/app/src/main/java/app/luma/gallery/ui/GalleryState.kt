@@ -41,6 +41,8 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     var hidden by mutableStateOf(emptyList<Hidden>()); private set
     var vaultOpen by mutableStateOf(false); private set
     var vaultPicked by mutableStateOf(emptySet<String>()); private set
+    /** The rescue code, shown or asked, in place of the vault. */
+    var vaultStep by mutableStateOf<VaultStep?>(null); private set
     /** Memory being looked at (Memorias tab). */
     var memory by mutableStateOf<String?>(null); private set
     /** Album the selection goes to after «+ Nuevo álbum» (the bar then offers Mover / Copiar to it). */
@@ -84,8 +86,10 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
         selected = selected.filterTo(HashSet()) { key -> items.any { it.key == key } || trashed.any { it.key == key } }
     }
     fun showHidden(items: List<Hidden>) { hidden = items; vaultPicked = vaultPicked.filterTo(HashSet()) { id -> items.any { it.id == id } } }
-    fun unlockVault() { vaultOpen = true; page = Page.VAULT; selected = emptySet() }
-    fun lockVault() { vaultOpen = false; vaultPicked = emptySet(); if (page == Page.VAULT) page = Page.ALBUMS }
+    fun showVaultStep(step: VaultStep?) { vaultStep = step; if (step != null) { page = Page.VAULT; selected = emptySet(); vaultPicked = emptySet() } }
+    fun unlockVault() { vaultOpen = true; vaultStep = null; page = Page.VAULT; selected = emptySet() }
+    fun lockVault() { closeVault(); if (page == Page.VAULT) page = Page.ALBUMS }
+    private fun closeVault() { vaultOpen = false; vaultStep = null; vaultPicked = emptySet(); hidden = emptyList() }
     fun pickHidden(item: Hidden) { vaultPicked = if (item.id in vaultPicked) vaultPicked - item.id else vaultPicked + item.id }
     val hiddenPicked: List<Hidden> get() = hidden.filter { it.id in vaultPicked }
     fun clearHiddenPick() { vaultPicked = emptySet() }
@@ -172,7 +176,7 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     fun tap(item: Media) { if (selected.isNotEmpty()) select(item) else viewing = item }
 
     fun go(to: Page) {
-        if (page == Page.VAULT && to != Page.VAULT) { vaultOpen = false; vaultPicked = emptySet() }
+        if (page == Page.VAULT && to != Page.VAULT) closeVault()
         page = to; album = null; memory = null; selected = emptySet(); target = null; burst = null; place = null; twin = null
     }
     fun openAlbum(id: String) { album = id; page = Page.PHOTOS; selected = emptySet() }
@@ -187,6 +191,7 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
         place != null -> { place = null; true }
         twin != null -> { twin = null; true }
         page == Page.BURSTS || page == Page.TWINS || page == Page.PLACES || page == Page.OTHERS -> { page = Page.ALBUMS; true }
+        page == Page.VAULT && vaultOpen && vaultStep != null -> { vaultStep = null; true }
         page == Page.VAULT -> { lockVault(); true }
         album != null -> { album = null; page = Page.ALBUMS; true }
         page == Page.TRASH -> { page = Page.ALBUMS; true }

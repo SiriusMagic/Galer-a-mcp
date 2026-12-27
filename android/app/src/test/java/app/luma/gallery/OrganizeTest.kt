@@ -52,13 +52,14 @@ class OrganizeTest {
 
     @Test fun hiddenFilesStayPrivateAndCanBeErased() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val vault = Vault(context) { 7 }
+        val box = FakeKeyBox(); val vault = Vault(context, box = box) { 7 }
+        vault.newCode(); vault.start()
         val photo = item(1, LocalDate.of(2026, 1, 1))
-        val added = vault.hide(listOf(photo to "image/jpeg")) { "bytes".byteInputStream() }
+        val added = vault.hide(listOf(photo to "image/jpeg"), { null }) { descriptor("bytes") }.map { it.second }
         assertEquals(1, added.size)
         assertTrue(added[0].file.path.startsWith(context.filesDir.path))  // inside Luma, not in the gallery
-        assertEquals(listOf("IMG_1.jpg"), Vault(context).list().map { it.name })
-        assertEquals(1, vault.hide(listOf(photo to "image/jpeg")) { null }.size + 1) // unreadable: skipped, not half-saved
+        assertEquals(listOf("IMG_1.jpg"), Vault(context, box = box).run { unlock(); list() }.map { it.name })
+        assertEquals(1, vault.hide(listOf(photo to "image/jpeg"), { null }) { null }.size + 1) // unreadable: skipped, not half-saved
         vault.erase(added)
         assertTrue(vault.list().isEmpty())
         assertFalse(added[0].file.exists())

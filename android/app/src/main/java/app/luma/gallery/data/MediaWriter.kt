@@ -100,8 +100,13 @@ class MediaWriter(private val context: Context, private val mark: String = "", p
         } finally { pdf.close() }
     }
 
-    /** Writes [source] as a new MediaStore item in [folder]; used by copy and by the vault's restore. */
-    fun insertFrom(source: Uri, name: String, mime: String, folder: String): Uri {
+    /** Writes [source] as a new MediaStore item in [folder]; used by copy. */
+    fun insertFrom(source: Uri, name: String, mime: String, folder: String): Uri = insert(name, mime, folder) { target ->
+        resolver.openInputStream(source).use { input -> resolver.openOutputStream(target).use { output -> requireNotNull(input).copyTo(requireNotNull(output)) } }
+    }
+
+    /** A new MediaStore item in [folder], seen by other apps only once [write] ends well; if it fails, nothing is left. */
+    fun insert(name: String, mime: String, folder: String, write: (Uri) -> Unit): Uri {
         val video = mime.startsWith("video")
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -110,7 +115,7 @@ class MediaWriter(private val context: Context, private val mark: String = "", p
         val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val target = requireNotNull(resolver.insert(collection, values)) { "insert refused" }
         try {
-            resolver.openInputStream(source).use { input -> resolver.openOutputStream(target).use { output -> requireNotNull(input).copyTo(requireNotNull(output)) } }
+            write(target)
             resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return target
         } catch (e: Exception) { resolver.delete(target, null, null); throw e }

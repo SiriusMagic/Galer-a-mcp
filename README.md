@@ -3,7 +3,7 @@
 **Luma** es una galería Android local, privada y sin publicidad. La meta del proyecto es que una IA (Claude,
 ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, igual que Stone ofrece su música por MCP.
 
-## Estado (1.3.0)
+## Estado (1.4.0)
 
 - **Organizar:** fotos por día, meses y años (con portada por año), selección múltiple, álbumes del sistema (Cámara,
   Videos, Capturas, Favoritos, Grabaciones, Descargas, Bluetooth, Collages, Escaneos, Recortes) y los tuyos: copiar sin
@@ -30,12 +30,12 @@ ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, 
 - Permisos: **leer fotos y videos**, **ubicación de las fotos** (solo para Lugares) y **notificaciones** (solo si enciendes
   la conexión con Arka). Sin permiso de internet. Sin anuncios.
 
-APK: [`android/Luma-1.3.0.apk`](android/Luma-1.3.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub) y, si quieres
+APK: [`android/Luma-1.4.0.apk`](android/Luma-1.4.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub) y, si quieres
 buscar por lo que se ve, [`android/busqueda/Luma-Busqueda-1.0.0.apk`](android/busqueda/Luma-Busqueda-1.0.0.apk) ([qué es](android/busqueda/README.md)).
 
 ## Licencias de terceros
 
-1.3.0 no añade librerías a Luma. Las del complemento (el modelo SigLIP 2 de Google, Apache 2.0, y `rten`) están en su pantalla «Licencias».
+La Bóveda (1.4.0) usa bibliotecas de cifrado de RustCrypto y dalek (MIT, Apache 2.0 o BSD). Las del complemento (el modelo SigLIP 2 de Google, Apache 2.0, y `rten`) están en su pantalla «Licencias».
 
 1.2.0 añade el motor en Rust (`android/motor`), con `jni` y `blake3` (Apache 2.0) y lo que traen; la idea de comparar por
 gradiente es de czkawka e `image_hasher` (MIT) y el código es propio.
