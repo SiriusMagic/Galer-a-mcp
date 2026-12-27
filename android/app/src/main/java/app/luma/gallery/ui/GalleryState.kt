@@ -120,8 +120,19 @@ class GalleryState(favorites: Set<String> = emptySet(), private val saveFavorite
     fun keepTwin(id: String) { keptTwins = keptTwins + id; saveKeptTwins(keptTwins); twin = null }
     val placeList: List<Place> get() = Places.group(media, places.mapNotNull { (k, v) -> v?.let { k to it } }.toMap())
     val years: List<YearCover> get() = AlbumRules.years(media, favorites, albumPrefs.covers)
-    /** Search with a phrase («videos de marzo», «favoritas del verano pasado») or by name / album. */
-    val hits: List<Media> get() = Phrase.search(query, media, favorites)
+    /** «Buscar por lo que se ve»: how the add-on is doing, and what it found for the phrase it was asked. */
+    var sight by mutableStateOf(app.luma.gallery.data.SightState())
+    /** The phrase the add-on is being asked (null: none): «Sin coincidencias» waits. */
+    var seeking by mutableStateOf<String?>(null)
+    private var seen by mutableStateOf<Pair<String, List<String>>?>(null)
+    fun showSeen(phrase: String, found: List<Media>) { seen = phrase to found.map { it.key } }
+    /** Search with a phrase («videos de marzo», «favoritas del verano pasado») or by name / album; then what looks like it. */
+    val hits: List<Media> get() {
+        val named = Phrase.search(query, media, favorites)
+        val more = seen?.takeIf { it.first == query }?.second?.takeIf { it.isNotEmpty() } ?: return named
+        val here = media.associateBy { it.key }; val already = named.mapTo(HashSet()) { it.key }
+        return named + more.filter { it !in already }.mapNotNull { here[it] }
+    }
 
     fun updateAlbums(change: (AlbumPrefs) -> AlbumPrefs) { albumPrefs = change(albumPrefs); saveAlbumPrefs(albumPrefs) }
     /** «Conservar todas»: the burst leaves the list. */

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Búsqueda de Galería</string>
+    <string name="que_es">Encuentra tus fotos por lo que se ve en ellas: «perro en la playa», «pastel de cumpleaños».</string>
+    <string name="listo">Listo. Ahora abre Galería, toca Buscar y luego Preparar.</string>
+    <string name="falta_luma">Este complemento necesita Galería. Instálala desde la Tienda.</string>
+    <string name="abrir">Abrir Galería</string>
+    <string name="privado">Todo se hace en tu teléfono. Este complemento no tiene permiso para ver tus fotos ni para usar internet: Galería le enseña una copia pequeña y no se guarda.</string>
+    <string name="licencias">Licencias</string>
+</resources>

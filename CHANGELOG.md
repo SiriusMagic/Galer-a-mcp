@@ -1,3 +1,30 @@
+# Luma 1.3.0: buscar por lo que se ve (con el complemento Búsqueda de Galería 1.0.0)
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador y se abrió en un emulador de Android 11. Falta saber cuánto
+> tarda cada foto en un teléfono y cuánto lo calienta.
+
+**Nuevo en Buscar:** escribe «perro en la playa» o «pastel de cumpleaños» y Luma encuentra la foto, aunque se llame `IMG_1234.jpg`. Se
+puede juntar con fechas y tipos: «videos de un concierto en 2023».
+- Necesita el complemento **Búsqueda de Galería** (98 MB), que se instala aparte desde la Tienda. Sin él, Luma sigue igual que antes.
+- La primera vez hay que tocar **Preparar**: el complemento lee todas las fotos y videos (de un video, solo su miniatura), de lo más nuevo
+  a lo más viejo. Mientras tanto ya se puede buscar entre lo leído. Sigue con Luma abierta o con el teléfono cargando, y espera si se calienta.
+- Primero salen las que coinciden por nombre; después, las que más se parecen a la frase. **Siempre hay una «más parecida»**: si no
+  tienes ninguna foto así, saldrán otras.
+- «mar» ya no se entiende como marzo, salvo que lleve el año («mar 2024»).
+
+**Medido en el ordenador**, con 1.000 fotos y 2.398 frases en español escritas por personas (Crossmodal-3600): la foto descrita sale la
+primera el 67 % de las veces, entre las cinco primeras el 90 % y entre las diez el 95 %. Sin tildes acierta algo menos (63 % la primera).
+Esas frases son largas; con una sola palabra es menos preciso.
+
+**Privacidad:** Luma sigue sin permiso de internet y el complemento **no tiene ningún permiso**. Luma le enseña una copia pequeña de cada
+foto y guarda 768 números; el complemento no guarda nada. Solo se hablan si llevan la misma firma. Lo que borras o pasas a la Bóveda se
+olvida.
+
+**Arka:** `gallery_search_look` busca igual y da el número de la foto, la fecha, el álbum y cuánto se parece; nunca la imagen. Sin
+intención propia en Arka: la IA usa la herramienta, como en el resto de Luma.
+
+Mismo `applicationId` y misma firma que 1.2.0: se instala encima. Sin permisos nuevos.
+
 # Luma 1.2.0: Duplicadas y parecidas, con motor en Rust
 
 > **No probado en un teléfono real.** Pasa las pruebas en el ordenador. Falta medir cuánto tarda la primera búsqueda en un

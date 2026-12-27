@@ -7,10 +7,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::AtomicBool;
 
 use jni::objects::{JByteArray, JClass, JIntArray, JLongArray};
-use jni::sys::{jbyteArray, jint, jintArray, jlong};
+use jni::sys::{jbyteArray, jfloatArray, jint, jintArray, jlong};
 use jni::JNIEnv;
 
-use crate::{contenido::contenido, huella, parejas};
+use crate::{cercania, contenido::contenido, huella, parejas};
 
 fn seguro<T>(hace: impl FnOnce() -> Option<T>) -> Option<T> { catch_unwind(AssertUnwindSafe(hace)).ok().flatten() }
 fn bytes(env: &JNIEnv, b: Option<Vec<u8>>) -> jbyteArray { b.and_then(|b| env.byte_array_from_slice(&b).ok()).map_or(std::ptr::null_mut(), |a| a.into_raw()) }
@@ -52,4 +52,14 @@ pub extern "system" fn Java_app_luma_gallery_data_Motor_parecidas(env: JNIEnv, _
         parejas::parecidas(&h, &t, &c, &AtomicBool::new(false))
     });
     r.and_then(|g| { let a = env.new_int_array(g.len() as i32).ok()?; env.set_int_array_region(&a, 0, &g).ok()?; Some(a.into_raw()) }).unwrap_or(std::ptr::null_mut())
+}
+
+/// Cuánto se parece cada foto a la frase.
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_cercania(env: JNIEnv, _: JClass, frase: JByteArray, fotos: JByteArray) -> jfloatArray {
+    let r = seguro(|| {
+        let lee = |a: &JByteArray| { let mut v = vec![0i8; env.get_array_length(a).ok()? as usize]; env.get_byte_array_region(a, 0, &mut v).ok()?; Some(v) };
+        cercania::cercania(&lee(&frase)?, &lee(&fotos)?)
+    });
+    r.and_then(|g| { let a = env.new_float_array(g.len() as i32).ok()?; env.set_float_array_region(&a, 0, &g).ok()?; Some(a.into_raw()) }).unwrap_or(std::ptr::null_mut())
 }

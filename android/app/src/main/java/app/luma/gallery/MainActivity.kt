@@ -19,6 +19,8 @@ import app.luma.gallery.data.Appearance
 import app.luma.gallery.data.ExifReader
 import app.luma.gallery.data.Maker
 import app.luma.gallery.data.PlaceIndex
+import app.luma.gallery.data.SightDesk
+import app.luma.gallery.data.SightScan
 import app.luma.gallery.data.TwinIndex
 import app.luma.gallery.data.TwinScan
 import app.luma.gallery.data.Twins
@@ -38,7 +40,9 @@ import app.luma.gallery.mcp.LiveData
 import app.luma.gallery.mcp.McpMode
 import app.luma.gallery.ui.Page
 import androidx.core.content.edit
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.zirakusa.familia.hub.HubAsk
 import com.zirakusa.familia.hub.HubIpc
 import app.luma.gallery.ui.GalleryActions
@@ -46,6 +50,7 @@ import app.luma.gallery.ui.GalleryState
 import app.luma.gallery.ui.LumaApp
 import app.luma.gallery.ui.theme.LumaTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.zirakusa.familia.Languages
@@ -74,6 +79,7 @@ class MainActivity : FragmentActivity() {
         val maker = Maker(this, writer)
         val placeIndex = PlaceIndex(this)
         val twinScan = TwinScan.of(contentResolver, TwinIndex(this))
+        val sight = SightDesk.of(this)
         HubIpc.load(this)
         McpMode.load(this)
         state = GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
@@ -107,6 +113,21 @@ class MainActivity : FragmentActivity() {
                     if (!granted) return@launch
                     state.show(source.load(), if (Build.VERSION.SDK_INT >= 30) source.load(trashed = true) else emptyList())
                     state.showHidden(withContext(Dispatchers.IO) { vault.list() })
+                }
+                // «Buscar por lo que se ve»: with Luma in front, the add-on goes on with the photos it has not read (once the person asked).
+                var sightAgain by remember { mutableIntStateOf(0) }
+                LaunchedEffect(state.media, sightAgain) {
+                    repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        val media = state.media
+                        state.sight = sight.state(media)
+                        var end = SightScan.End.BUSY // the work done while charging may be at it
+                        while (true) {
+                            end = sight.read(media) { left, hot -> withContext(Dispatchers.Main) { state.sight = state.sight.copy(left = left, running = true, hot = hot) } }
+                            state.sight = sight.state(media).copy(silent = end == SightScan.End.NO_ANSWER)
+                            if (end != SightScan.End.BUSY) break
+                            delay(10_000)
+                        }
+                    }
                 }
                 /** What to do once Android's confirmation comes back (moving needs write access; hiding deletes originals). */
                 /** «Abrir con…»: the item and the apps that can open it (Stone first). */
@@ -222,6 +243,10 @@ class MainActivity : FragmentActivity() {
                         val marks = twinScan.run(media) { d, t -> withContext(Dispatchers.Main) { progress(d, t) } }
                         withContext(Dispatchers.Default) { Twins.find(media, marks, favorites) }
                     },
+                    searchSeen = { phrase -> sight.search(phrase, state.media, state.favorites)?.map { it.first } },
+                    readSeen = { on -> sight.on = on; sightAgain++ },
+                    hideSight = { sight.hidden = true; state.sight = state.sight.copy(hidden = true) },
+                    openStore = packageManager.getLaunchIntentForPackage("com.zirakusa.tienda")?.let { store -> { runCatching { startActivity(store) }; Unit } },
                     preview = { item, side -> withContext(Dispatchers.IO) { maker.thumbnail(item, side) } },
                     collage = { items, layout, bg -> done(maker.collage(items, layout, bg) != null, R.string.collage_saved) },
                     scan = { items, corners, mode, pdf -> done(maker.scan(items, mode, pdf, corners).isNotEmpty(), R.string.scan_saved) },

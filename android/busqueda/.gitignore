@@ -1,0 +1,2 @@
+# El modelo (96 MB) va dentro del APK publicado: `modelo/saca.sh` lo saca de ahí.
+src/main/assets/*.modelo

@@ -68,7 +68,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             state.page == Page.VAULT && state.vaultOpen -> VaultScreen(state.hidden, state.vaultPicked, state::pickHidden) {
                 Header(stringResource(R.string.vault), { state.back() }) {}
             }
-            else -> Grid(state, select, settings)
+            else -> Grid(state, actions, select, settings)
         }
         if (hasPermission && state.page != Page.SETTINGS) Bars(state, actions) { toAlbum = it; naming = false }
     }
@@ -156,7 +156,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
 }
 
 /** Fotos (by day), an album, a memory, the search results or the trash: one grid with its own header. */
-@Composable private fun Grid(state: GalleryState, select: @Composable RowScope.() -> Unit, settings: @Composable RowScope.() -> Unit) {
+@Composable private fun Grid(state: GalleryState, actions: GalleryActions, select: @Composable RowScope.() -> Unit, settings: @Composable RowScope.() -> Unit) {
     val title = when {
         state.target != null -> stringResource(R.string.pick_for, state.target!!)
         state.page == Page.SEARCH -> stringResource(R.string.search)
@@ -169,7 +169,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             ?: stringResource(R.string.photos)
     }
     val empty = when (state.page) {
-        Page.SEARCH -> if (state.query.isBlank()) null else GridEmpty(Icons.Default.SearchOff, stringResource(R.string.search_empty_title),
+        Page.SEARCH -> if (state.query.isBlank() || state.seeking == state.query) null else GridEmpty(Icons.Default.SearchOff, stringResource(R.string.search_empty_title),
             stringResource(R.string.search_none), stringResource(R.string.clear_search), onAction = { state.query = "" })
         Page.TRASH -> GridEmpty(Icons.Default.DeleteOutline, stringResource(R.string.trash_empty_title), stringResource(R.string.trash_empty))
         else -> GridEmpty(Icons.Default.PhotoLibrary, stringResource(R.string.photos_empty_title), stringResource(R.string.no_photos))
@@ -194,7 +194,7 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
                         select(); settings()
                     }
                 }
-                if (state.page == Page.SEARCH) SearchBox(state.query, { state.query = it })
+                if (state.page == Page.SEARCH) { SearchBox(state.query, { state.query = it }); SeenSearch(state, actions) }
                 if (state.page == Page.TRASH) Text(stringResource(R.string.trash_hint), Modifier.padding(horizontal = 22.dp, vertical = 4.dp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = .6f))
             }

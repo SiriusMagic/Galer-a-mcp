@@ -16,23 +16,20 @@
   rodeando, desenfoque de retrato o fondo con el detector de caras de Android o sujeto pintado.
 - 1.1.1: la IA propone y la persona confirma dentro de Luma; conexión firmada y con caducidad; códigos tapados.
 - 1.2.0: «Duplicadas y parecidas» con motor en Rust.
+- 1.3.0: «Buscar por lo que se ve», con el modelo en un complemento aparte (Búsqueda de Galería).
 
 ## Pendiente
+- Medir «Preparar» en teléfonos reales: segundos por foto, calor y batería (el modelo solo se ha medido en un ordenador).
 - Medir en un teléfono real cuánto tarda la primera búsqueda de duplicadas (la mayor parte debería ser leer las miniaturas).
 - Probar 1.1.1 en un teléfono real: notificaciones de lo que pide Arka, su confirmación seguida de la de Android, y la
   conexión que caduca.
 
 ## Fuera por ahora (y por qué)
 
-**Necesitan ML Kit u otro modelo en el teléfono.** 0.13.0 los quitó a propósito por el tamaño del APK, y volver a
-meterlos es una decisión aparte:
-- búsqueda por categorías (gato, perro, comida, cielo…);
+**Necesitan otro modelo en el teléfono, o que las memorias usen el complemento Búsqueda de Galería:**
 - memorias de comida y de retratos;
 - texto de la imagen (OCR);
-- personas y mascotas por caras;
-- búsqueda por vectores densos.
-
-Sin etiquetas de lo que aparece en la foto no hay con qué agruparlas.
+- personas y mascotas por caras.
 
 **Editor con IA que no entró en 1.1.0** (no hay internet ni forma de revisar licencias de pesos aquí; los modelos
 abiertos tendrían que revisar la licencia de sus pesos e ir incluidos, sin descargas):

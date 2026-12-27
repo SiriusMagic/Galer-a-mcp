@@ -70,3 +70,15 @@ fn junta(h: &[[u8; LARGO]], ms: &[i64], cap: &[bool]) -> Vec<i32> { parecidas(&h
     assert_eq!((*blake3::hash(&v[..70_000]).as_bytes(), 70_000), contenido(&v[..], 70_000).unwrap());
     assert_eq!((*blake3::hash(b"").as_bytes(), 0), contenido(&b""[..], u64::MAX).unwrap());
 }
+
+#[test]
+fn cercania_ordena_por_direccion() {
+    use luma_motor::cercania::{cercania, LARGO};
+    let a: Vec<i8> = (0..LARGO).map(|i| (i % 251) as i8).collect();
+    let mitad: Vec<i8> = a.iter().map(|x| x / 2).collect();
+    let al_reves: Vec<i8> = a.iter().map(|x| x.saturating_neg()).collect();
+    let r = cercania(&a, &[&a[..], &mitad, &al_reves, &vec![0; LARGO], &vec![-128; LARGO]].concat()).unwrap();
+    assert!((r[0] - 1.0).abs() < 1e-5 && r[1] > 0.99 && r[2] < -0.99 && r[3] == 0.0 && r[4].is_finite());
+    assert_eq!(cercania(&a, &[]).unwrap().len(), 0);
+    assert!(cercania(&a[1..], &a).is_none() && cercania(&a, &a[1..]).is_none());
+}

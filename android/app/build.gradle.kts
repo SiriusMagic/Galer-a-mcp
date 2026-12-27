@@ -10,6 +10,8 @@ val motorDir = rootProject.file("motor")
 val motorOut = layout.buildDirectory.dir("motor/jniLibs")
 val motorPc = layout.buildDirectory.file("motor/pc/libluma_motor.so")
 // CARGO_TARGET_DIR, si está puesto, manda también aquí.
+// Solo para probar en el emulador del ordenador: -PmotorAbi=x86_64
+val abi = providers.gradleProperty("motorAbi").getOrElse("arm64-v8a")
 val motorTarget = System.getenv("CARGO_TARGET_DIR")?.let(::File) ?: motorDir.resolve("target")
 
 android {
@@ -21,13 +23,15 @@ android {
         applicationId = "app.luma.gallery"
         minSdk = 29 // RELATIVE_PATH (albums by folder) and scoped storage
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.2.0"
+        versionCode = 27
+        versionName = "1.3.0"
         // Native code only for 64-bit ARM phones (all recent ones): the engine in android/motor.
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += abi }
     }
     sourceSets.getByName("main").jniLibs.srcDir(motorOut)
-    buildFeatures { compose = true; buildConfig = true }
+    // Lo que se le puede pedir al complemento «Búsqueda de Galería».
+    sourceSets.getByName("main").aidl.srcDir(rootProject.file("busqueda/src/main/aidl"))
+    buildFeatures { compose = true; buildConfig = true; aidl = true }
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -90,10 +94,10 @@ tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":fa
 fun Exec.fuentes() { workingDir = motorDir; inputs.dir(motorDir.resolve("src")); inputs.files(motorDir.resolve("Cargo.toml"), motorDir.resolve("Cargo.lock")) }
 val buildMotor by tasks.registering(Exec::class) {
     description = "Compila el motor en Rust para Android."
-    fuentes(); outputs.dir(motorOut)
+    fuentes(); inputs.property("abi", abi); outputs.dir(motorOut)
     val ndk = android.ndkDirectory.absolutePath
     environment("ANDROID_NDK_HOME", ndk)
-    commandLine("cargo", "ndk", "-t", "arm64-v8a", "-P", "29",
+    commandLine("cargo", "ndk", "-t", abi, "-P", "29",
         "-o", motorOut.get().asFile.absolutePath, "build", "--release", "--locked")
     // cargo-ndk copia también la .so de una biblioteca que ya va dentro; la app solo carga libluma_motor.so.
     val out = motorOut.get().asFile

@@ -1,0 +1,24 @@
+[package]
+name = "busqueda-motor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Motor de Búsqueda de Galería en Rust: convierte una foto o una frase en números que se pueden comparar. Sin red."
+
+[lib]
+name = "busqueda_motor"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
+rten-tensor = "0.28"
+flate2 = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# "unwind": un fallo del motor se atrapa en el puente en vez de cerrar la app.
+panic = "unwind"

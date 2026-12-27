@@ -43,6 +43,8 @@ class McpStudioTest {
         override suspend fun exif(item: Media) = ExifFacts(make = "Acme", model = "Acme X1", aperture = 1.8, exposure = 0.01, iso = 100, latitude = -0.2, longitude = -78.5)
         override fun places() = mapOf(trip.key to (-0.2 to -78.5), burst[0].key to null)
         override suspend fun twins(media: List<Media>) = 3 to listOf(app.luma.gallery.data.Twin("e1", listOf(burst[0], trip), true), app.luma.gallery.data.Twin("s1", burst.take(2), false))
+        var addon: Triple<Boolean, Int, List<Pair<Media, Float>>?> = Triple(false, 0, null)
+        override suspend fun seen(query: String, media: List<Media>) = addon
         override suspend fun make(what: Making): String? { made += what; return if (what is Making.MotionVideo) null else "Luma" }
     }
     private val writer = Token("lum_" + "w".repeat(40), Access.WRITE)
@@ -72,6 +74,20 @@ class McpStudioTest {
         assertEquals(listOf("i1", "i3"), (0 until 2).map { plan.getJSONArray("would_trash").getString(it) })
         assertEquals("INVALID_ARGUMENT", code("gallery_burst_keep", JSONObject().put("burst", b.getString("id")).put("keep", JSONArray())))
         assertEquals("NOT_FOUND", code("gallery_burst_keep", JSONObject().put("burst", "nope").put("keep", JSONArray(listOf("i1")))))
+    }
+
+    @Test fun searchByLookSaysWhatIsMissingAndNeverTheImage() {
+        val q = JSONObject().put("query", "playa con palmeras")
+        assertEquals("ADDON_MISSING", code("gallery_search_look", q))
+        data.addon = Triple(true, 0, null); assertEquals("NOT_READY", code("gallery_search_look", q))
+        data.addon = Triple(true, 4, null); assertEquals("NO_ANSWER", code("gallery_search_look", q))
+        assertEquals("INVALID_ARGUMENT", code("gallery_search_look", JSONObject().put("query", "videos de marzo")))
+        data.addon = Triple(true, 4, listOf(trip to .1234f, clip to .08f))
+        val r = ok("gallery_search_look", q.put("limit", 1))
+        assertEquals(2, r.getInt("total")); assertEquals(4, r.getInt("read")); assertEquals("playa con palmeras", r.getJSONObject("understood").getString("look"))
+        val one = r.getJSONArray("results").getJSONObject(0)
+        assertEquals("i10", one.getString("id")); assertEquals(.123, one.getDouble("closeness"), 1e-6)
+        assertEquals(setOf("id", "name", "type", "taken", "album", "favorite", "closeness"), one.keys().asSequence().toSet())
     }
 
     @Test fun duplicatesOnlySayWhatTheSearchFound() {

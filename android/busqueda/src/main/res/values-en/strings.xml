@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Galería Search</string>
+    <string name="que_es">Find your photos by what is in them: “dog on the beach”, “birthday cake”.</string>
+    <string name="listo">Ready. Now open Galería, tap Search and then Prepare.</string>
+    <string name="falta_luma">This add-on needs Galería. Install it from the Store.</string>
+    <string name="abrir">Open Galería</string>
+    <string name="privado">Everything happens on your phone. This add-on has no permission to see your photos or use the internet: Galería shows it a small copy, and it is not kept.</string>
+    <string name="licencias">Licences</string>
+</resources>

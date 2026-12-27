@@ -1,10 +1,11 @@
 # Luma (Galería MCP): reglas para agentes
 
 - Lee `ARQUITECTURA.md` y abre solo los archivos que necesites.
-- Pruebas: `cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` (debe pasar todo).
+- Pruebas: `cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease` (debe pasar todo). Si tocas
+  `android/busqueda` (el complemento Búsqueda de Galería), también `:busqueda:testDebugUnitTest :busqueda:lintDebug :busqueda:assembleRelease`.
   Nunca desactives ni saltes una prueba. Lint sin avisos nuevos.
 - Cada versión: sube `versionCode` y `versionName`, copia el APK a `android/Luma-<versión>.apk` (borra el anterior)
-  y anótalo en `CHANGELOG.md`.
+  y anótalo en `CHANGELOG.md`. El complemento lleva su propia versión y su APK en `android/busqueda/`, siempre por debajo de 100 MB.
 - Privacidad: solo leer fotos y videos; nada sale del teléfono salvo a Arka por IPC firmado (`familia` › hub, `FAMILIA.md` §3) con el permiso con caducidad que la persona da dentro de Luma, y por `data/Veil`, que tapa códigos y claves; sin permiso de internet.
 - MCP: lo que cambie algo que ya existe va en `GalleryTools.ASKING` y la persona lo confirma dentro de Luma (`AsksTest`); solo crear archivos nuevos es inmediato.
 - Firma: la de depuración del entorno, igual que el resto de la familia.

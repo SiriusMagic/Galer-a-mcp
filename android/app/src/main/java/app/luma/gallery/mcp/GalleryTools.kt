@@ -31,6 +31,8 @@ interface GalleryData {
     fun places(): Map<String, Pair<Double, Double>?> = emptyMap()
     /** What «Duplicadas y parecidas» read so far, and the groups among [media]. Nothing is read now. */
     suspend fun twins(media: List<Media>): Pair<Int, List<app.luma.gallery.data.Twin>> = 0 to emptyList()
+    /** «Buscar por lo que se ve»: whether the add-on is there, how many of [media] it has read, and the closest to the phrase (null: no answer). */
+    suspend fun seen(query: String, media: List<Media>): Triple<Boolean, Int, List<Pair<Media, Float>>?> = Triple(false, 0, null)
     /** Makes a new file (never touches the original); returns its name or folder, null if it failed. */
     suspend fun make(what: Making): String? = null
     /**
@@ -94,6 +96,10 @@ object GalleryTools {
             "(every word must match, accents ignored, e.g. 'videos de WhatsApp de enero'). Returns ids, date, album and what was " +
             "understood; never the image.",
             false, schema("query" to str("Words to look for"), "limit" to int("Max results (default 20)", 50), required = listOf("query"))),
+        Tool("gallery_search_look", "Search by what is seen in the photos and videos («perro en la playa», 'birthday cake'), with the same dates and types " +
+            "as gallery_search. Best first, with closeness (0.05 far, 0.13 very close): it always finds the closest, which may not be it, so say it as a guess. " +
+            "Needs the add-on Búsqueda de Galería and the photos read by it (read / total). The image never leaves the phone.",
+            false, schema("query" to str("What the photo shows, in Spanish or English"), "limit" to int("Max results (default 20)", 50), required = listOf("query"))),
         Tool("gallery_recent", "The newest (or oldest) photos and videos, optionally of one album or only photos / videos.", false,
             schema("album" to str("Album (folder) name; omit for all"), "type" to TYPE, "order" to ORDER, "limit" to int("Max results (default 20)", 50))),
         Tool("gallery_by_date", "Photos and videos taken between two dates (YYYY-MM-DD, both included), e.g. a trip or a birthday.",
@@ -170,6 +176,18 @@ object GalleryTools {
                         .put("to", phrase.to?.toString() ?: JSONObject.NULL).put("type", phrase.type.name.lowercase())
                         .put("favorites", phrase.favorites).put("screenshots", phrase.screenshots))
                     .put("results", JSONArray(found.take(limit(args)).map { describe(it, data).put("matched", JSONArray(words + phrase.understood)) }))
+            }
+            "gallery_search_look" -> {
+                val query = args.optString("query").trim().take(200).ifEmpty { throw ToolFailure("INVALID_ARGUMENT", "query is required.") }
+                val phrase = Phrase.parse(query)
+                if (phrase.look.isEmpty()) throw ToolFailure("INVALID_ARGUMENT", "Say what the photo shows; for dates and types alone use gallery_search.")
+                val (there, read, found) = data.seen(query, seen)
+                if (!there) throw ToolFailure("ADDON_MISSING", "The person has not installed the add-on Búsqueda de Galería (it is in the Tienda).")
+                if (read == 0) throw ToolFailure("NOT_READY", "Nothing read yet: the person starts it in Luma, Buscar › Preparar.")
+                found ?: throw ToolFailure("NO_ANSWER", "The add-on Búsqueda de Galería did not answer. Try again in a moment.")
+                JSONObject().put("query", query).put("read", read).put("photos", seen.size).put("total", found.size)
+                    .put("understood", JSONObject().put("look", phrase.look).put("filters", JSONArray(phrase.understood)))
+                    .put("results", JSONArray(found.take(limit(args)).map { (m, near) -> describe(m, data).put("closeness", Math.round(near * 1000) / 1000.0) }))
             }
             "gallery_recent" -> list(seen, args, data, null)
             "gallery_by_date" -> {

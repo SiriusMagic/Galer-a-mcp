@@ -101,6 +101,12 @@ class LiveData(private val context: Context, private val fresh: Boolean = false)
             media.count { m -> marks[m.key]?.takeIf { it.of(m) }?.print != null } to Twins.find(media, marks, favorites(), albums.keptTwins)
         }.also { twins = Triple(media, System.currentTimeMillis(), it) }
     }
+    override suspend fun seen(query: String, media: List<Media>): Triple<Boolean, Int, List<Pair<Media, Float>>?> {
+        if (!app.luma.gallery.data.SightLink.installed(context)) return Triple(false, 0, null)
+        val desk = app.luma.gallery.data.SightDesk.of(context)
+        val read = desk.ready(media)
+        return Triple(true, read, if (read == 0) null else desk.search(query, media, favorites()))
+    }
     override suspend fun make(what: Making): String? = when (what) {
         is Making.Collage -> maker.collage(what.items, what.layout)?.let { "Collages" }
         is Making.Gif -> maker.gif(what.item, what.startMs, what.endMs)?.let { "Pictures/GIF" }

@@ -1,0 +1,7 @@
+<resources>
+    <color name="fondo_icono">#F3E9D8</color>
+    <style name="Tema" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

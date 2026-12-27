@@ -18,6 +18,9 @@
 
     <!-- «Abrir con…»: Luma lists the apps that open photos and videos (Stone first) instead of Android's chooser. -->
     <queries>
+        <!-- «Buscar por lo que se ve»: the add-on, and the Tienda to install it. -->
+        <package android:name="app.luma.busqueda" />
+        <package android:name="com.zirakusa.tienda" />
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="video/*" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="image/*" /></intent>
     </queries>
@@ -93,5 +96,6 @@
         </receiver>
         <provider android:name=".mcp.HubLinkProvider" android:authorities="${applicationId}.hublink"
             android:exported="true" android:permission="com.zirakusa.gatewayhub.permission.LINK" />
+        <service android:name=".data.SightJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:orientation="vertical" android:padding="28dp">
+        <ImageView android:layout_width="112dp" android:layout_height="112dp" android:importantForAccessibility="no"
+            android:src="@mipmap/ic_launcher" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+            android:accessibilityHeading="true" android:text="@string/app_name" android:textAppearance="@android:style/TextAppearance.DeviceDefault.Large" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:gravity="center" android:text="@string/que_es" android:textSize="17sp" />
+        <TextView android:id="@+id/estado" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:gravity="center" android:textSize="17sp" android:textStyle="bold" />
+        <Button android:id="@+id/abrir" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:minHeight="48dp" android:text="@string/abrir" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="28dp"
+            android:gravity="center" android:text="@string/privado" android:textSize="15sp" />
+        <Button android:id="@+id/licencias" style="?android:attr/borderlessButtonStyle" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp" android:minHeight="48dp" android:text="@string/licencias" />
+    </LinearLayout>
+</ScrollView>

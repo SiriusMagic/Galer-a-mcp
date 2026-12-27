@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Sin permisos a propósito: no puede ver las fotos por su cuenta ni usar internet. -->
+    <queries><package android:name="app.luma.gallery" /></queries>
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/sin_copia"
+        android:fullBackupContent="false"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Tema">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <!-- Abierto solo en apariencia: cada llamada comprueba que es Luma y con la misma firma. Un permiso de firma no serviría si
+             Luma se instaló antes que este complemento. -->
+        <service android:name=".BusquedaService" android:exported="true" tools:ignore="ExportedService" />
+    </application>
+</manifest>

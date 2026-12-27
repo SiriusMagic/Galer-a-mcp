@@ -10,7 +10,8 @@ import java.time.ZoneId
 /**
  * «Buscar con una frase» on the phone, without a model: a sentence like «videos de marzo de 2024 en WhatsApp» or
  * «favoritas del verano pasado» is read word by word into filters (dates, type, favorites, screenshots) and the
- * words left are looked for in the name or the album. Spanish and English. Pure, tested.
+ * words left are looked for in the name or the album; [Query.look] is the same phrase without the filters, for the add-on that
+ * searches by what is seen. Spanish and English. Pure, tested.
  */
 object Phrase {
     enum class Type { ANY, PHOTO, VIDEO }
@@ -21,6 +22,8 @@ object Phrase {
         val type: Type = Type.ANY, val favorites: Boolean = false, val screenshots: Boolean = false,
         /** What was understood, in the words of the phrase (shown to the AI and on screen). */
         val understood: List<String> = emptyList(),
+        /** What the photo should show, as written («perro en la playa»); empty when the phrase only says when or which kind. */
+        val look: String = "",
     ) {
         val filters get() = from != null || type != Type.ANY || favorites || screenshots
     }
@@ -41,7 +44,9 @@ object Phrase {
         "al", "a", "the", "of", "in", "on", "from", "my", "and", "with", "at", "during", "durante", "tomadas", "taken", "hechas")
 
     fun parse(text: String, today: LocalDate = LocalDate.now()): Query {
-        val tokens = ContentSearch.fold(text).split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val said0 = text.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
+        val tokens = said0.map { ContentSearch.fold(it).filter { c -> c in 'a'..'z' || c in '0'..'9' } }
+        val look = ArrayList<Pair<String, Boolean>>() // the word, and whether it means something by itself
         var q = Query()
         var month: Int? = null; var year: Int? = null; var season: Int? = null
         var i = 0
@@ -68,19 +73,21 @@ object Phrase {
                 }
                 t == "ano" && next("pasado") -> { year = today.year - 1; q = q.copy(understood = said + "ano pasado"); i++ }
                 t == "ano" || t == "year" -> Unit
-                t.length == 4 && t.toIntOrNull()?.let { it in 1900..2100 } == true -> { year = t.toInt(); q = q.copy(understood = said + t) }
-                MONTHS.indexOfFirst { t in it }.let { it >= 0 && (t.length > 3 || t in setOf("may", "mar", "jun", "jul")) } -> {
+                isYear(t) -> { year = t.toInt(); q = q.copy(understood = said + t) }
+                // «mar» is the sea, unless a year follows («mar 2024»).
+                MONTHS.indexOfFirst { t in it }.let { it >= 0 && (t.length > 3 || t in setOf("may", "jun", "jul") || t == "mar" && (isYear(tokens.getOrNull(i + 1)) || next("de") && isYear(tokens.getOrNull(i + 2)))) } -> {
                     month = MONTHS.indexOfFirst { t in it } + 1; q = q.copy(understood = said + t)
                 }
                 t in SEASONS -> {
                     season = SEASONS[t]; q = q.copy(understood = said + t)
                     if (next("pasado", "pasada")) { year = today.year - 1; i++ }
                 }
-                t in STOP -> Unit
-                t.length >= 2 -> q = q.copy(words = q.words + t)
+                t in STOP -> look += said0[i] to false
+                else -> { look += said0[i] to true; if (t.length >= 2) q = q.copy(words = q.words + t) }
             }
             i++
         }
+        q = q.copy(look = look.dropWhile { !it.second }.dropLastWhile { !it.second }.joinToString(" ") { it.first })
         val y = year; val s = season; val m = month
         return when {
             q.from != null -> q
@@ -97,10 +104,13 @@ object Phrase {
         }
     }
 
+    private fun isYear(t: String?) = t?.length == 4 && t.toIntOrNull()?.let { it in 1900..2100 } == true
+
     /** The latest season of that kind that has already started. */
     private fun seasonYear(startMonth: Int, today: LocalDate) = if (startMonth > today.monthValue) today.year - 1 else today.year
 
-    fun matches(q: Query, m: Media, favorites: Set<String>, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    /** Dates, type, favourites and screenshots, without looking at the words. */
+    fun fits(q: Query, m: Media, favorites: Set<String>, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         if (q.type == Type.PHOTO && m.isVideo || q.type == Type.VIDEO && !m.isVideo) return false
         if (q.favorites && m.key !in favorites) return false
         if (q.screenshots && !Library.isScreenshot(m)) return false
@@ -108,6 +118,11 @@ object Phrase {
             val d = Instant.ofEpochMilli(m.takenAt).atZone(zone).toLocalDate()
             if (d.isBefore(q.from) || d.isAfter(q.to ?: q.from)) return false
         }
+        return true
+    }
+
+    fun matches(q: Query, m: Media, favorites: Set<String>, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+        if (!fits(q, m, favorites, zone)) return false
         val text = ContentSearch.fold("${m.name} ${m.folder}")
         return q.words.all { it in text }
     }
