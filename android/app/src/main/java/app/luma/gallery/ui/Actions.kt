@@ -41,6 +41,8 @@ class GalleryActions(
     val hasLocation: () -> Boolean = { false },
     val askLocation: () -> Unit = {},
     val findPlaces: suspend ((Int, Int) -> Unit) -> Map<String, Pair<Double, Double>?> = { emptyMap() },
+    /** «Duplicadas y parecidas»: reads the photos not read yet (progress: done, total) and says which are the same or look alike. */
+    val findTwins: suspend ((Int, Int) -> Unit) -> List<app.luma.gallery.data.Twin> = { emptyList() },
     /** A small copy for previews (collage, scanner). */
     val preview: suspend (Media, Int) -> android.graphics.Bitmap? = { _, _ -> null },
     /** New files (the originals are only read); each says on screen whether it worked. */

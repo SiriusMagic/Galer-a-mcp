@@ -219,6 +219,26 @@
     <string name="burst_pick_hint">Tick the ones to keep; the rest go to Recently deleted.</string>
     <string name="burst_keep_selected">Keep only these</string>
     <string name="burst_keep_all">Keep all</string>
+    <string name="twins">Duplicates and look-alikes</string>
+    <string name="twins_hint">Compares your photos here, on the phone. Nothing is deleted until you confirm it.</string>
+    <string name="twins_scan">Search</string>
+    <string name="twins_again">Search again</string>
+    <string name="twins_scanning">Comparing %1$d of %2$d…</string>
+    <string name="twins_same">Identical</string>
+    <string name="twins_same_hint">The same file, repeated. The copies take up %1$s.</string>
+    <string name="twins_similar">Look-alikes</string>
+    <string name="twins_similar_hint">They look almost the same but are not the same file. Open each group and choose.</string>
+    <string name="twins_extra">%1$s extra</string>
+    <string name="twins_empty_title">No duplicates</string>
+    <string name="twins_empty">There are no repeated or look-alike photos.</string>
+    <plurals name="twins_clean">
+        <item quantity="one">Keep one of each (%d copy)</item>
+        <item quantity="other">Keep one of each (%d copies)</item>
+    </plurals>
+    <plurals name="twins_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
     <string name="places">Places</string>
     <string name="places_hint">Groups your photos by the GPS the camera saved, without internet: you see coordinates, not place names.</string>
     <string name="places_allow">Allow photo location</string>

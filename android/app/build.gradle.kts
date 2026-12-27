@@ -4,7 +4,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// El motor en Rust (android/motor): `cargo ndk` deja libluma_motor.so en build/motor/jniLibs/<abi>/, y para las pruebas se compila
+// además para este ordenador. Necesita `rustup target add aarch64-linux-android`, `cargo install cargo-ndk` y el NDK.
+val motorDir = rootProject.file("motor")
+val motorOut = layout.buildDirectory.dir("motor/jniLibs")
+val motorPc = layout.buildDirectory.file("motor/pc/libluma_motor.so")
+// CARGO_TARGET_DIR, si está puesto, manda también aquí.
+val motorTarget = System.getenv("CARGO_TARGET_DIR")?.let(::File) ?: motorDir.resolve("target")
+
 android {
+    ndkVersion = "27.3.13750724"
     namespace = "app.luma.gallery"
     compileSdk = 36
 
@@ -12,11 +21,12 @@ android {
         applicationId = "app.luma.gallery"
         minSdk = 29 // RELATIVE_PATH (albums by folder) and scoped storage
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.1.1"
-        // Native code only for 64-bit ARM phones (all recent ones); Luma has no native libraries of its own now.
+        versionCode = 26
+        versionName = "1.2.0"
+        // Native code only for 64-bit ARM phones (all recent ones): the engine in android/motor.
         ndk { abiFilters += "arm64-v8a" }
     }
+    sourceSets.getByName("main").jniLibs.srcDir(motorOut)
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         release {
@@ -35,7 +45,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Screenshots of the screens land in app/build/screenshots (compare them with design/concepto.png).
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
+        unitTests.all {
+            it.systemProperty("roborazzi.test.record", "true")
+            it.systemProperty("java.library.path", motorPc.get().asFile.parent) // el motor, para este ordenador
+            // Java solo deja cargar una biblioteca nativa una vez por proceso, y Robolectric hace un cargador por clase de prueba.
+            it.setForkEvery(1); it.maxParallelForks = 2
+        }
     }
 }
 
@@ -71,3 +86,30 @@ dependencies {
 
 // The shared module's tests run with the app's (":app:testDebugUnitTest").
 tasks.matching { it.name == "testDebugUnitTest" }.configureEach { dependsOn(":familia:testDebugUnitTest") }
+
+fun Exec.fuentes() { workingDir = motorDir; inputs.dir(motorDir.resolve("src")); inputs.files(motorDir.resolve("Cargo.toml"), motorDir.resolve("Cargo.lock")) }
+val buildMotor by tasks.registering(Exec::class) {
+    description = "Compila el motor en Rust para Android."
+    fuentes(); outputs.dir(motorOut)
+    val ndk = android.ndkDirectory.absolutePath
+    environment("ANDROID_NDK_HOME", ndk)
+    commandLine("cargo", "ndk", "-t", "arm64-v8a", "-P", "29",
+        "-o", motorOut.get().asFile.absolutePath, "build", "--release", "--locked")
+    // cargo-ndk copia también la .so de una biblioteca que ya va dentro; la app solo carga libluma_motor.so.
+    val out = motorOut.get().asFile
+    doLast { out.walk().filter { it.isFile && it.name != "libluma_motor.so" }.forEach { it.delete() } }
+}
+val testMotor by tasks.registering(Exec::class) {
+    description = "Pruebas del motor en Rust."
+    fuentes(); inputs.dir(motorDir.resolve("tests"))
+    commandLine("cargo", "test", "--release", "--locked")
+}
+val buildMotorPc by tasks.registering(Exec::class) {
+    description = "Compila el motor en Rust para este ordenador: lo usan las pruebas de la app."
+    fuentes(); outputs.file(motorPc)
+    commandLine("cargo", "build", "--release", "--locked")
+    val de = motorTarget.resolve("release/libluma_motor.so"); val a = motorPc.get().asFile
+    doLast { de.copyTo(a, overwrite = true) }
+}
+tasks.named("preBuild") { dependsOn(buildMotor) }
+tasks.matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach { dependsOn(testMotor, buildMotorPc) }

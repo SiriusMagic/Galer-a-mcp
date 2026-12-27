@@ -53,6 +53,9 @@ object StudioTools {
         Tool("gallery_burst_keep", "Works out what 'keep only these' would send to the trash for one burst. It deletes nothing: " +
             "the person confirms on the phone (Álbumes › Ráfagas).", false,
             schema("burst" to str("Burst id from gallery_bursts"), "keep" to arr("Ids to keep (at least one)"), required = listOf("burst", "keep"))),
+        Tool("gallery_duplicates", "Exact copies (same: true) and photos that look alike, among those already compared by the person's search in " +
+            "Álbumes › Duplicadas y parecidas (photos_read). It reads nothing new and deletes nothing: the person chooses on the phone.", false,
+            schema("limit" to int("Max groups (default 20)", 50))),
         Tool("gallery_year_cover", "One cover photo per year (the one picked by the person, else a favorite, else the sharpest), with counts.", false, schema()),
         Tool("gallery_album_cover", "Sets the cover of an album (its id from gallery_albums) or of a year ('year:2024'); omit photo to go back to automatic.", true,
             schema("album" to str("Album id or year:YYYY"), "photo" to str("Photo id; omit to reset"), required = listOf("album"))),
@@ -109,6 +112,14 @@ object StudioTools {
             val remove = Bursts.toRemove(burst, keep) ?: throw ToolFailure("INVALID_ARGUMENT", "keep must name at least one photo of this burst, and only them.")
             JSONObject().put("burst", burst.id).put("keep", JSONArray(keep.toList())).put("would_trash", JSONArray(remove.map { it.key }))
                 .put("confirm_on_phone", "Álbumes › Ráfagas")
+        }
+        "gallery_duplicates" -> {
+            val (read, twins) = data.twins(media)
+            JSONObject().put("photos_read", read).put("photos", media.count { !it.isVideo }).put("total", twins.size)
+                .put("copies_bytes", twins.filter { it.same }.sumOf { it.extra }).put("groups", JSONArray(twins.take(limit(args)).map { t ->
+                    JSONObject().put("same", t.same).put("count", t.items.size).put("best", t.best.key).put("extra_bytes", t.extra)
+                        .put("ids", JSONArray(t.items.take(50).map { it.key }))
+                })).put("confirm_on_phone", "Álbumes › Duplicadas y parecidas")
         }
         "gallery_year_cover" -> JSONObject().put("years", JSONArray(AlbumRules.years(media, data.favorites(), data.albumPrefs().covers).map {
             JSONObject().put("year", it.year).put("count", it.count).put("cover", describe(it.cover, data))

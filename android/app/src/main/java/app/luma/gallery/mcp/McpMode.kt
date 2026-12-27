@@ -12,6 +12,9 @@ import app.luma.gallery.data.Media
 import app.luma.gallery.data.MediaStoreSource
 import app.luma.gallery.data.MediaWriter
 import app.luma.gallery.data.PlaceIndex
+import app.luma.gallery.data.Twin
+import app.luma.gallery.data.TwinIndex
+import app.luma.gallery.data.Twins
 
 /**
  * This app's tools for Arka (Gateway Hub), answered on the phone over Android IPC only (FAMILIA.md §3): no server, port,
@@ -89,6 +92,15 @@ class LiveData(private val context: Context, private val fresh: Boolean = false)
     override fun keptBursts() = albums.keptBursts
     override suspend fun exif(item: Media) = ExifReader.read(context.contentResolver, item.uri, MediaAccess.location(context))
     override fun places() = PlaceIndex(context).read()
+    private var twins: Triple<List<Media>, Long, Pair<Int, List<Twin>>>? = null
+    /** Kept for 30 s, like the list, so asking again and again costs nothing. */
+    override suspend fun twins(media: List<Media>): Pair<Int, List<Twin>> {
+        twins?.takeIf { it.first === media && System.currentTimeMillis() - it.second < 30_000 }?.let { return it.third }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val marks = TwinIndex(context).read()
+            media.count { m -> marks[m.key]?.takeIf { it.of(m) }?.print != null } to Twins.find(media, marks, favorites(), albums.keptTwins)
+        }.also { twins = Triple(media, System.currentTimeMillis(), it) }
+    }
     override suspend fun make(what: Making): String? = when (what) {
         is Making.Collage -> maker.collage(what.items, what.layout)?.let { "Collages" }
         is Making.Gif -> maker.gif(what.item, what.startMs, what.endMs)?.let { "Pictures/GIF" }

@@ -15,8 +15,10 @@
   comparar y restaurar (también tras reemplazar), mosaico, texto y marca de agua más ricos, quitar objetos con Telea y
   rodeando, desenfoque de retrato o fondo con el detector de caras de Android o sujeto pintado.
 - 1.1.1: la IA propone y la persona confirma dentro de Luma; conexión firmada y con caducidad; códigos tapados.
+- 1.2.0: «Duplicadas y parecidas» con motor en Rust.
 
 ## Pendiente
+- Medir en un teléfono real cuánto tarda la primera búsqueda de duplicadas (la mayor parte debería ser leer las miniaturas).
 - Probar 1.1.1 en un teléfono real: notificaciones de lo que pide Arka, su confirmación seguida de la de Android, y la
   conexión que caduca.
 

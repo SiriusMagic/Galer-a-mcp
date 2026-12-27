@@ -1,3 +1,35 @@
+# Luma 1.2.0: Duplicadas y parecidas, con motor en Rust
+
+> **No probado en un teléfono real.** Pasa las pruebas en el ordenador. Falta medir cuánto tarda la primera búsqueda en un
+> teléfono, donde Android tiene que preparar la miniatura de cada foto.
+
+**Nuevo: Álbumes › Duplicadas y parecidas** (Android 11 o posterior)
+- **Iguales:** el mismo archivo repetido, fotos y videos. «Dejar una de cada» manda las copias a Eliminado recientemente (500 como mucho
+  cada vez). Se queda la favorita; si no, la de la cámara.
+- **Parecidas:** la misma foto con otro tamaño, muy comprimida, con algo más de luz o un poco recortada, y las hechas en el
+  mismo minuto a la misma escena. Se eligen a mano, grupo por grupo.
+- Nada se elimina sin tu toque y la confirmación de Android, y siempre queda una de cada grupo.
+- La primera búsqueda lee todas las fotos; las siguientes, solo las nuevas. Se puede cancelar y no pierde lo hecho.
+- Las capturas de pantalla solo se juntan si son casi idénticas: dos conversaciones distintas se ven igual en pequeño. Las fotos casi
+  lisas o negras solo se comparan como copias exactas. Las ráfagas siguen en «Ráfagas».
+
+**Medido en el ordenador**
+- 2.500 fotos distintas: ninguna se juntó con otra. Si todas fueran del mismo minuto, 9 de 2.500.
+- Reconoce el 99,8 % de las reducidas a la mitad y muy comprimidas, el 99,9 % de las recortadas un 2 % y el 93 % de las recortadas un 5 %.
+  **No reconoce** la mayoría de las recortadas un 10 % ni la mitad de las pasadas a blanco y negro. Las giradas no se buscan.
+- Juntar 10.000 fotos ya leídas: 0,06 segundos; 50.000: 2,5.
+
+**Motor en Rust** (`android/motor`): recibe la miniatura que da Android o el archivo ya abierto; no abre nada ni usa la red. Un fallo suyo
+se atrapa sin cerrar Luma. Se guarda un resumen de 128 bytes por foto, nunca la foto, y en la siguiente búsqueda se olvida lo que
+ya no está en la galería.
+
+**Arka:** `gallery_duplicates` dice los grupos de la última búsqueda, solo con números de foto. No busca ni elimina: se elige en el
+teléfono. Sin intención propia en Arka: se abre como el resto de Luma y la IA usa la herramienta.
+
+**Además:** los títulos largos se hacen más pequeños en vez de cortarse. El APK pasa de 6,65 a 7,1 MB. Sin permisos nuevos.
+
+Mismo `applicationId` y misma firma que 1.1.1: se instala encima.
+
 # Luma 1.1.1: Arka propone, tú confirmas dentro de Luma
 
 > **No probado en un teléfono real.** Pasa las pruebas en el ordenador, con fotos inventadas y ataques simulados.

@@ -226,6 +226,28 @@
     <string name="burst_pick_hint">Marca las que quieres conservar; las demás van a Eliminado recientemente.</string>
     <string name="burst_keep_selected">Conservar solo estas</string>
     <string name="burst_keep_all">Conservar todas</string>
+    <string name="twins">Duplicadas y parecidas</string>
+    <string name="twins_hint">Compara tus fotos aquí, en el teléfono. No se elimina nada sin que lo confirmes.</string>
+    <string name="twins_scan">Buscar</string>
+    <string name="twins_again">Buscar de nuevo</string>
+    <string name="twins_scanning">Comparando %1$d de %2$d…</string>
+    <string name="twins_same">Iguales</string>
+    <string name="twins_same_hint">Son el mismo archivo repetido. Las copias ocupan %1$s.</string>
+    <string name="twins_similar">Parecidas</string>
+    <string name="twins_similar_hint">Se ven casi igual, pero no son el mismo archivo. Abre cada grupo y elige.</string>
+    <string name="twins_extra">%1$s de más</string>
+    <string name="twins_empty_title">Sin duplicadas</string>
+    <string name="twins_empty">No hay fotos repetidas ni parecidas.</string>
+    <plurals name="twins_clean">
+        <item quantity="one">Dejar una de cada (%d copia)</item>
+        <item quantity="many">Dejar una de cada (%d copias)</item>
+        <item quantity="other">Dejar una de cada (%d copias)</item>
+    </plurals>
+    <plurals name="twins_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="many">%d videos</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
     <string name="places">Lugares</string>
     <string name="places_hint">Agrupa tus fotos por el GPS que guardó la cámara, sin internet: verás coordenadas, no nombres de lugares.</string>
     <string name="places_allow">Permitir ubicación de fotos</string>

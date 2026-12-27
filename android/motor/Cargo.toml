@@ -1,0 +1,23 @@
+[package]
+name = "luma-motor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Motor de Luma en Rust: fotos iguales y parecidas. Sin red y sin abrir archivos por su cuenta."
+
+[lib]
+name = "luma_motor"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+jni = { version = "0.21", default-features = false }
+blake3 = { version = "1", default-features = false, features = ["std"] }
+
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# "unwind": un fallo del motor se atrapa en el puente en vez de cerrar Luma.
+panic = "unwind"

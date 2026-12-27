@@ -31,8 +31,10 @@ import app.luma.gallery.R
             Spacer(Modifier.weight(1f))
             Pill(content = actions)
         }
-        Text(title, Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp), fontSize = 40.sp, fontWeight = FontWeight.Normal,
-            maxLines = 1)
+        Text(title, Modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp), fontWeight = FontWeight.Normal, maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            // A long title (or album name) gets smaller instead of being cut.
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 24.sp, maxFontSize = 40.sp))
     }
 }
 

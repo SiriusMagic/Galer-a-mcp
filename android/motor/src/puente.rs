@@ -1,0 +1,55 @@
+//! El puente con Kotlin (`app.luma.gallery.data.Motor`). Un fallo del motor se atrapa y sale como `null`: nunca cierra Luma.
+#![allow(non_snake_case)]
+
+use std::mem::ManuallyDrop;
+use std::os::fd::FromRawFd;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::AtomicBool;
+
+use jni::objects::{JByteArray, JClass, JIntArray, JLongArray};
+use jni::sys::{jbyteArray, jint, jintArray, jlong};
+use jni::JNIEnv;
+
+use crate::{contenido::contenido, huella, parejas};
+
+fn seguro<T>(hace: impl FnOnce() -> Option<T>) -> Option<T> { catch_unwind(AssertUnwindSafe(hace)).ok().flatten() }
+fn bytes(env: &JNIEnv, b: Option<Vec<u8>>) -> jbyteArray { b.and_then(|b| env.byte_array_from_slice(&b).ok()).map_or(std::ptr::null_mut(), |a| a.into_raw()) }
+
+/// La huella de una miniatura (píxeles ARGB, fila a fila).
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_huella(env: JNIEnv, _: JClass, pixeles: JIntArray, ancho: jint, alto: jint) -> jbyteArray {
+    let r = seguro(|| {
+        let (w, h) = (usize::try_from(ancho).ok()?, usize::try_from(alto).ok()?);
+        if w > huella::LADO || h > huella::LADO || env.get_array_length(&pixeles).ok()? as usize != w * h { return None }
+        let mut px = vec![0i32; w * h];
+        env.get_int_array_region(&pixeles, 0, &mut px).ok()?;
+        huella::huella(&px, w, h).map(|x| x.to_vec())
+    });
+    bytes(&env, r)
+}
+
+/// BLAKE3 (32 bytes) y cuántos bytes se leyeron (8, big endian). El archivo lo abre y lo cierra Kotlin.
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_contenido(env: JNIEnv, _: JClass, fd: jint, tope: jlong) -> jbyteArray {
+    let r = seguro(|| {
+        if fd < 0 { return None }
+        // Prestado: ManuallyDrop, para no cerrar el que cerrará Kotlin.
+        let f = ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(fd) });
+        let (h, n) = contenido(&*f, tope.max(0) as u64).ok()?;
+        Some([&h[..], &n.to_be_bytes()].concat())
+    });
+    bytes(&env, r)
+}
+
+/// El grupo de cada foto, o -1 (`capturas`: un 1 si es una captura de pantalla).
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_parecidas(env: JNIEnv, _: JClass, huellas: JByteArray, ms: JLongArray, capturas: JByteArray) -> jintArray {
+    let r = seguro(|| {
+        let h = env.convert_byte_array(&huellas).ok()?;
+        let mut t = vec![0i64; env.get_array_length(&ms).ok()? as usize];
+        env.get_long_array_region(&ms, 0, &mut t).ok()?;
+        let c: Vec<bool> = env.convert_byte_array(&capturas).ok()?.iter().map(|x| *x != 0).collect();
+        parejas::parecidas(&h, &t, &c, &AtomicBool::new(false))
+    });
+    r.and_then(|g| { let a = env.new_int_array(g.len() as i32).ok()?; env.set_int_array_region(&a, 0, &g).ok()?; Some(a.into_raw()) }).unwrap_or(std::ptr::null_mut())
+}

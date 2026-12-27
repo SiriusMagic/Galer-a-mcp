@@ -34,6 +34,11 @@ class AlbumSettings(context: Context) {
         get() = prefs.getStringSet("bursts.kept", emptySet()).orEmpty().toSet()
         set(value) = prefs.edit { putStringSet("bursts.kept", value) }
 
+    /** «Conservar todas» in «Duplicadas y parecidas» ([Twin.id]). */
+    var keptTwins: Set<String>
+        get() = prefs.getStringSet("twins.kept", emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit { putStringSet("twins.kept", value) }
+
     /** Ajustes › «Widget Foto destacada»: off hides it from the widget list and empties the ones placed. */
     var widget: Boolean
         get() = prefs.getBoolean("widget.on", true)

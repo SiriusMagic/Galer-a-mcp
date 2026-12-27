@@ -18,7 +18,7 @@ class MediaStoreSource(private val context: Context) {
             MediaStore.Files.FileColumns.DATE_ADDED, MediaStore.Files.FileColumns.MEDIA_TYPE,
             MediaStore.Files.FileColumns.RELATIVE_PATH, MediaStore.Files.FileColumns.SIZE,
             MediaStore.Files.FileColumns.WIDTH, MediaStore.Files.FileColumns.HEIGHT,
-            MediaStore.Files.FileColumns.DURATION, MediaStore.Files.FileColumns.DATE_TAKEN) +
+            MediaStore.Files.FileColumns.DURATION, MediaStore.Files.FileColumns.DATE_TAKEN, MediaStore.Files.FileColumns.DATE_MODIFIED) +
             (if (trashed && Build.VERSION.SDK_INT >= 30) arrayOf(MediaStore.MediaColumns.DATE_EXPIRES) else emptyArray())
         val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE}=? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE}=?"
         val args = arrayOf(MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(), MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString())
@@ -42,6 +42,7 @@ class MediaStoreSource(private val context: Context) {
             val height = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)
             val duration = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DURATION)
             val taken = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_TAKEN)
+            val modified = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
             // «Eliminado recientemente»: when Android empties each one (shown as days left).
             val expires = if (trashed && Build.VERSION.SDK_INT >= 30) c.getColumnIndex(MediaStore.MediaColumns.DATE_EXPIRES) else -1
             while (c.moveToNext()) {
@@ -50,7 +51,7 @@ class MediaStoreSource(private val context: Context) {
                 result += Media(c.getLong(id), ContentUris.withAppendedId(base, c.getLong(id)), c.getString(name).orEmpty(),
                     c.getString(path).orEmpty().trimEnd('/').substringAfterLast('/').ifBlank { Library.OTHERS },
                     c.getLong(date), video, c.getLong(size), c.getInt(width), c.getInt(height), c.getLong(duration),
-                    c.getLong(taken).takeIf { it > 0 } ?: c.getLong(date) * 1000, if (expires >= 0) c.getLong(expires) else 0)
+                    c.getLong(taken).takeIf { it > 0 } ?: c.getLong(date) * 1000, if (expires >= 0) c.getLong(expires) else 0, c.getLong(modified))
             }
         }
         result

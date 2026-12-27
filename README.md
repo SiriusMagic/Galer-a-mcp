@@ -3,12 +3,12 @@
 **Luma** es una galería Android local, privada y sin publicidad. La meta del proyecto es que una IA (Claude,
 ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, igual que Stone ofrece su música por MCP.
 
-## Estado (1.1.1)
+## Estado (1.2.0)
 
 - **Organizar:** fotos por día, meses y años (con portada por año), selección múltiple, álbumes del sistema (Cámara,
   Videos, Capturas, Favoritos, Grabaciones, Descargas, Bluetooth, Collages, Escaneos, Recortes) y los tuyos: copiar sin
   duplicar, mover, renombrar, fusionar, quitar solo el álbum o eliminarlo con sus fotos, ordenar, portada y «Otros
-  álbumes». Ráfagas, Lugares (GPS de la foto, sin internet), Memorias, Bóveda con el
+  álbumes». **Duplicadas y parecidas** (copias exactas y fotos que se ven casi igual). Ráfagas, Lugares (GPS de la foto, sin internet), Memorias, Bóveda con el
   bloqueo del teléfono y Eliminado recientemente con los días que quedan.
 - **Buscar por frase** en el teléfono: «capturas del mes pasado», «videos de verano de 2023», más nombre y álbum.
 - **Editar:** recortar (formas libre, original, 1:1, 4:3, 3:4, 3:2, 2:3, 16:9, 9:16; enderezar ±45°; encuadre
@@ -28,9 +28,12 @@ ChatGPT…) pueda **buscar y ordenar tus fotos sin verlas**, a través de Arka, 
 - Permisos: **leer fotos y videos**, **ubicación de las fotos** (solo para Lugares) y **notificaciones** (solo si enciendes
   la conexión con Arka). Sin permiso de internet. Sin anuncios.
 
-APK: [`android/Luma-1.1.1.apk`](android/Luma-1.1.1.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
+APK: [`android/Luma-1.2.0.apk`](android/Luma-1.2.0.apk) (`app.luma.gallery`, 64 bits, firmado como Stone y Gateway Hub).
 
 ## Licencias de terceros
+
+1.2.0 añade el motor en Rust (`android/motor`), con `jni` y `blake3` (Apache 2.0) y lo que traen; la idea de comparar por
+gradiente es de czkawka e `image_hasher` (MIT) y el código es propio.
 
 1.1.1 y 1.1.0 no añaden librerías: los algoritmos de edición (Telea, desenfoque, niveles) están escritos en Luma y el detector
 de caras es el de Android.
@@ -41,10 +44,12 @@ Las dos son Apache 2.0 y no usan la red:
 - `androidx.exifinterface` (The Android Open Source Project).
 - `com.google.zxing:core` 3.5.4 (ZXing authors).
 
-Los avisos de la app viven en el módulo compartido `familia` (`licenses_*.md`), que se edita en Inicio y no aquí. Hay
-que añadirlas allí.
+Los avisos de la app están en `android/app/src/main/assets/familia/licenses_*.md`, que sustituyen a los del módulo `familia`.
 
 ## Compilar y probar
+
+Hace falta Rust (`rustup target add aarch64-linux-android`, `cargo install cargo-ndk`) y el NDK 27.3; Gradle compila y prueba el
+motor solo.
 
 ```bash
 cd android

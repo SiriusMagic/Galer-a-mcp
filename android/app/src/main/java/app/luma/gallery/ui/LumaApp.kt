@@ -47,6 +47,13 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
                     Header(stringResource(R.string.bursts), { state.back() }) {}
                 }
             } ?: BurstsScreen(state.bursts, { state.openBurst(it) }) { Header(stringResource(R.string.bursts), { state.back() }) { settings() } }
+            state.page == Page.TWINS -> state.twins?.firstOrNull { it.id == state.twin }?.let { t ->
+                BurstPick(t.asBurst(), { actions.trash?.invoke(it); state.openTwin(null) }, { state.keepTwin(t.id) }, t.best) {
+                    Header(stringResource(if (t.same) R.string.twins_same else R.string.twins_similar), { state.back() }) {}
+                }
+            } ?: TwinsScreen(state.twins, { progress -> state.showTwins(actions.findTwins(progress)) }, { actions.trash?.invoke(it) }, { state.openTwin(it) }) {
+                Header(stringResource(R.string.twins), { state.back() }) { settings() }
+            }
             state.page == Page.PLACES && state.place == null -> PlacesScreen(state.placeList, state.places.size, actions.hasLocation(),
                 actions.askLocation, { progress -> state.places = actions.findPlaces(progress) }, { state.openPlace(it) }) {
                 Header(stringResource(R.string.places), { state.back() }) { settings() }
@@ -127,8 +134,8 @@ import com.zirakusa.familia.ui.FamiliaSkeletonGrid
             Triple(Icons.Default.DriveFileMove, R.string.move) { actions.move(picked, target); state.finishNewAlbum() },
             Triple(Icons.Default.ContentCopy, R.string.copy) { actions.copy(picked, target); state.finishNewAlbum() },
             Triple(Icons.Default.Close, R.string.cancel) { state.finishNewAlbum() }))
-        // An open burst has its own buttons at the bottom (Conservar…): no floating bar over them.
-        picked.isEmpty() -> if (state.burst == null) FloatingNav(state.page) { state.go(it) }
+        // An open burst (or group of copies) has its own buttons at the bottom (Conservar…): no floating bar over them.
+        picked.isEmpty() -> if (state.burst == null && state.twin == null) FloatingNav(state.page) { state.go(it) }
         state.page == Page.TRASH -> SelectionBar(picked.size, listOf(
             Triple(Icons.AutoMirrored.Filled.Undo, R.string.restore) { actions.restore(picked); state.clearSelection() },
             Triple(Icons.Default.DeleteForever, R.string.delete_forever) { actions.deleteForever(picked); state.clearSelection() },

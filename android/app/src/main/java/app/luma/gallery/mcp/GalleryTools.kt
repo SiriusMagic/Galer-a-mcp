@@ -29,6 +29,8 @@ interface GalleryData {
     suspend fun exif(item: Media): ExifFacts? = null
     /** GPS found so far by Álbumes › Lugares (key → lat, lon; null = the photo has none). */
     fun places(): Map<String, Pair<Double, Double>?> = emptyMap()
+    /** What «Duplicadas y parecidas» read so far, and the groups among [media]. Nothing is read now. */
+    suspend fun twins(media: List<Media>): Pair<Int, List<app.luma.gallery.data.Twin>> = 0 to emptyList()
     /** Makes a new file (never touches the original); returns its name or folder, null if it failed. */
     suspend fun make(what: Making): String? = null
     /**

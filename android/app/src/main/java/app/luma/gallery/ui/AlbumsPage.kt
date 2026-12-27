@@ -13,7 +13,7 @@ import app.luma.gallery.data.Library
 import app.luma.gallery.ui.screens.*
 
 /**
- * Álbumes (and «Otros álbumes»): the albums in the chosen order, the card with Ráfagas, Lugares, Otros, Bóveda and
+ * Álbumes (and «Otros álbumes»): the albums in the chosen order, the card with Ráfagas, Duplicadas y parecidas, Lugares, Otros, Bóveda and
  * the trash, and what a long press on an album offers (presentación, portada automática, renombrar, Otros, fusionar,
  * eliminar). Moving or deleting files always goes through Android's confirmation ([GalleryActions]).
  */
@@ -28,6 +28,8 @@ import app.luma.gallery.ui.screens.*
     fun items(a: Album) = Library.filter(state.media, state.favorites, a.id)
     val links = if (inOthers) emptyList() else listOfNotNull(
         AlbumLink(Icons.Default.BurstMode, stringResource(R.string.bursts), state.bursts.size) { state.go(Page.BURSTS) },
+        // Deleting needs Android's trash (Android 11).
+        actions.trash?.let { AlbumLink(Icons.Default.FilterNone, stringResource(R.string.twins), state.twins?.size?.takeIf { n -> n > 0 }) { state.go(Page.TWINS) } },
         AlbumLink(Icons.Default.Place, stringResource(R.string.places), null) { state.go(Page.PLACES) },
         others.takeIf { it.isNotEmpty() }?.let { AlbumLink(Icons.Default.FolderOpen, stringResource(R.string.others_albums), it.size) { state.go(Page.OTHERS) } },
         AlbumLink(Icons.Default.Lock, stringResource(R.string.vault), null, actions.openVault),

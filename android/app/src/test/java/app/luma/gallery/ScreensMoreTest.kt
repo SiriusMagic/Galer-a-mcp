@@ -62,7 +62,10 @@ class ScreensMoreTest {
         assertEquals(listOf(3 to "Familia"), moved)
         compose.onNodeWithText("Viajes").performTouchInput { longClick() }
         compose.onNodeWithText("Mover a Otros").performClick()
-        compose.onNodeWithText("Otros álbumes").performScrollTo().performClick()
+        // The floating bar covers the bottom: the card is brought up to the middle before touching it.
+        compose.onNodeWithText("Otros álbumes").performScrollTo()
+        compose.onNodeWithText("Ráfagas").performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(0f, -400f)); up() }
+        compose.onNodeWithText("Otros álbumes").performClick()
         compose.onNodeWithText("Viajes").assertExists()
         compose.runOnIdle { state.back() }
         compose.onNodeWithContentDescription("Ordenar álbumes").performClick()
@@ -89,6 +92,27 @@ class ScreensMoreTest {
         compose.onNodeWithText("Conservar todas").performClick()
         compose.runOnIdle { assertTrue("kept=${state.keptBursts} burst=${state.burst} page=${state.page} n=${state.bursts.size}", state.bursts.isEmpty()) }
         compose.onNodeWithText("Sin ráfagas").assertExists()
+    }
+
+    @Test fun twinsAreSearchedChosenAndCleaned() {
+        val trashed = ArrayList<List<Media>>()
+        val same = app.luma.gallery.data.Twin("e1", listOf(trip[0], trip[1]), true); val similar = app.luma.gallery.data.Twin("s1", burst.reversed(), false)
+        val state = GalleryState().apply { show(all) }
+        compose.setContent { LumaTheme { LumaApp(state, true, {}, GalleryActions(trash = { trashed += it }, findTwins = { p -> p(3, 9); listOf(same, similar) })) } }
+        compose.runOnIdle { state.go(Page.ALBUMS) }
+        compose.onNodeWithText("Duplicadas y parecidas").performScrollTo().performClick()
+        compose.onNodeWithText("Iguales").assertDoesNotExist()
+        compose.onNodeWithText("Buscar").performClick()
+        compose.onNodeWithText("Buscar de nuevo").assertExists()
+        onView(isRoot()).captureRoboImage("build/screenshots/luma-twins.png")
+        compose.onNodeWithText("Dejar una de cada", substring = true).performClick()
+        assertEquals(listOf(listOf(trip[1])), trashed) // the look-alikes are not touched
+        compose.runOnIdle { state.openTwin("s1") }
+        compose.onNodeWithText("Conservar solo estas").performClick()
+        assertEquals(listOf(burst[1], burst[0]), trashed.last()) // the best one (first) starts ticked
+        compose.runOnIdle { state.openTwin("s1") }
+        compose.onNodeWithText("Conservar todas").performClick()
+        compose.onNodeWithText("Parecidas").assertDoesNotExist()
     }
 
     @Test fun placesYearsAndTrashDays() {

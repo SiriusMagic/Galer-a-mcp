@@ -19,6 +19,9 @@ import app.luma.gallery.data.Appearance
 import app.luma.gallery.data.ExifReader
 import app.luma.gallery.data.Maker
 import app.luma.gallery.data.PlaceIndex
+import app.luma.gallery.data.TwinIndex
+import app.luma.gallery.data.TwinScan
+import app.luma.gallery.data.Twins
 import app.luma.gallery.data.SaveMode
 import app.luma.gallery.data.Favorites
 import app.luma.gallery.ui.theme.ThemeMode
@@ -70,10 +73,11 @@ class MainActivity : FragmentActivity() {
         }.getOrDefault(false))
         val maker = Maker(this, writer)
         val placeIndex = PlaceIndex(this)
+        val twinScan = TwinScan.of(contentResolver, TwinIndex(this))
         HubIpc.load(this)
         McpMode.load(this)
         state = GalleryState(favorites.read(), favorites::write, albumSettings.read(), albumSettings::write,
-            albumSettings.keptBursts) { albumSettings.keptBursts = it }.apply { places = placeIndex.read() }
+            albumSettings.keptBursts, { albumSettings.keptBursts = it }, albumSettings.keptTwins, { albumSettings.keptTwins = it }).apply { places = placeIndex.read() }
         lockOnStop = state::lockVault
         state.asks.run {
             pending = AskNotes.pending(this@MainActivity); data = LiveData(this@MainActivity, fresh = true)
@@ -212,6 +216,11 @@ class MainActivity : FragmentActivity() {
                             placeIndex.write(found)
                             found
                         }
+                    },
+                    findTwins = { progress ->
+                        val media = state.media; val favorites = state.favorites
+                        val marks = twinScan.run(media) { d, t -> withContext(Dispatchers.Main) { progress(d, t) } }
+                        withContext(Dispatchers.Default) { Twins.find(media, marks, favorites) }
                     },
                     preview = { item, side -> withContext(Dispatchers.IO) { maker.thumbnail(item, side) } },
                     collage = { items, layout, bg -> done(maker.collage(items, layout, bg) != null, R.string.collage_saved) },

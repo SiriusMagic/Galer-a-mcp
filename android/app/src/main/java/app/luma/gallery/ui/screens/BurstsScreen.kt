@@ -54,11 +54,12 @@ import java.util.Date
 }
 
 /**
- * One burst: tick what to keep (the middle shot starts ticked). «Conservar solo estas» sends the rest to the trash
+ * One burst, or one group of «Duplicadas y parecidas»: tick what to keep ([start] starts ticked; in a burst, the middle shot). «Conservar solo estas» sends the rest to the trash
  * (Android asks first); «Conservar todas» takes the burst off the list.
  */
-@Composable fun BurstPick(burst: Burst, onTrash: (List<Media>) -> Unit, onKeepAll: () -> Unit, header: @Composable () -> Unit) {
-    var keep by remember(burst.id) { mutableStateOf(setOf(burst.cover.key)) }
+@Composable fun BurstPick(burst: Burst, onTrash: (List<Media>) -> Unit, onKeepAll: () -> Unit, start: Media = burst.cover,
+    header: @Composable () -> Unit) {
+    var keep by remember(burst.id) { mutableStateOf(setOf(start.key)) }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 4.dp, end = 4.dp, bottom = 160.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {

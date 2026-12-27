@@ -42,6 +42,7 @@ class McpStudioTest {
         var last: app.luma.gallery.mcp.Confirm? = null
         override suspend fun exif(item: Media) = ExifFacts(make = "Acme", model = "Acme X1", aperture = 1.8, exposure = 0.01, iso = 100, latitude = -0.2, longitude = -78.5)
         override fun places() = mapOf(trip.key to (-0.2 to -78.5), burst[0].key to null)
+        override suspend fun twins(media: List<Media>) = 3 to listOf(app.luma.gallery.data.Twin("e1", listOf(burst[0], trip), true), app.luma.gallery.data.Twin("s1", burst.take(2), false))
         override suspend fun make(what: Making): String? { made += what; return if (what is Making.MotionVideo) null else "Luma" }
     }
     private val writer = Token("lum_" + "w".repeat(40), Access.WRITE)
@@ -58,7 +59,7 @@ class McpStudioTest {
     @Test fun everyNewToolIsListedAndWritesNeedAWriteToken() {
         val listed = runBlocking { JSONObject(handler.handle("POST", "/mcp", mapOf("Authorization" to "Bearer ${reader.secret}"), emptyMap(),
             """{"jsonrpc":"2.0","id":1,"method":"tools/list"}""").body) }.getJSONObject("result").getJSONArray("tools").toString()
-        listOf("gallery_bursts", "gallery_burst_keep", "gallery_year_cover", "gallery_places", "gallery_trash", "gallery_memories",
+        listOf("gallery_bursts", "gallery_burst_keep", "gallery_duplicates", "gallery_year_cover", "gallery_places", "gallery_trash", "gallery_memories",
             "gallery_filters", "gallery_slideshow").forEach { assertTrue(it, listed.contains("\"$it\"")) }
         assertFalse(listed.contains("gallery_collage"))
         assertEquals("READ_ONLY", code("gallery_collage", JSONObject().put("ids", JSONArray(listOf("i1", "i2"))), reader))
@@ -71,6 +72,14 @@ class McpStudioTest {
         assertEquals(listOf("i1", "i3"), (0 until 2).map { plan.getJSONArray("would_trash").getString(it) })
         assertEquals("INVALID_ARGUMENT", code("gallery_burst_keep", JSONObject().put("burst", b.getString("id")).put("keep", JSONArray())))
         assertEquals("NOT_FOUND", code("gallery_burst_keep", JSONObject().put("burst", "nope").put("keep", JSONArray(listOf("i1")))))
+    }
+
+    @Test fun duplicatesOnlySayWhatTheSearchFound() {
+        val r = ok("gallery_duplicates", JSONObject().put("limit", 1))
+        assertEquals(3, r.getInt("photos_read")); assertEquals(4, r.getInt("photos")); assertEquals(2, r.getInt("total")); assertEquals(1, r.getJSONArray("groups").length())
+        val g = r.getJSONArray("groups").getJSONObject(0)
+        assertTrue(g.getBoolean("same")); assertEquals("i1", g.getString("best")); assertEquals("""["i1","i10"]""", g.getJSONArray("ids").toString())
+        assertFalse("names and albums stay out", r.toString().contains("playa") || r.toString().contains("Viajes"))
     }
 
     /** The tool only asks: nothing changes until the person says yes, which writes what its plan says. */
