@@ -1,5 +1,5 @@
 //! Cuánto tarda juntar una galería grande: `cargo run --release --example mide`.
-use luma_motor::{huella::*, parejas::parecidas};
+use luma_motor::{ampliar, huella::*, parejas::parecidas};
 use std::{sync::atomic::AtomicBool, time::Instant};
 fn main() {
     let mut x = 1u64; let mut azar = move || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; x };
@@ -11,4 +11,8 @@ fn main() {
         let t = Instant::now(); let g = parecidas(&h, &vec![0; n], &vec![false; n], &AtomicBool::new(false)).unwrap();
         println!("{n} fotos, {clases} distintas: {:?}, {} en grupos", t.elapsed(), g.iter().filter(|x| **x >= 0).count());
     }
+    let (w, h) = (2560, 1920);
+    let foto: Vec<i32> = (0..w * h).map(|_| azar() as i32).collect();
+    let t = Instant::now(); std::hint::black_box(ampliar::amplia(&foto, w, h, 4096, 3072, 0.6)); println!("HD {w}×{h} → 4096×3072: {:?}", t.elapsed());
+    let t = Instant::now(); std::hint::black_box(ampliar::desenfoca(&foto, w, h, 9)); println!("desenfocar {w}×{h}: {:?}", t.elapsed());
 }

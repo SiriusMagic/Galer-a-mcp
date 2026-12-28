@@ -7,12 +7,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::AtomicBool;
 
 use jni::objects::{JByteArray, JClass, JIntArray, JLongArray};
-use jni::sys::{jbyteArray, jfloatArray, jint, jintArray, jlong};
+use jni::sys::{jbyteArray, jfloat, jfloatArray, jint, jintArray, jlong};
 use jni::JNIEnv;
 
 use zeroize::Zeroizing;
 
-use crate::{boveda, cercania, contenido::contenido, huella, parejas};
+use crate::{ampliar, boveda, cercania, contenido::contenido, huella, parejas};
 
 fn seguro<T>(hace: impl FnOnce() -> Option<T>) -> Option<T> { catch_unwind(AssertUnwindSafe(hace)).ok().flatten() }
 fn bytes(env: &JNIEnv, b: Option<Vec<u8>>) -> jbyteArray { b.and_then(|b| env.byte_array_from_slice(&b).ok()).map_or(std::ptr::null_mut(), |a| a.into_raw()) }
@@ -28,6 +28,37 @@ pub extern "system" fn Java_app_luma_gallery_data_Motor_huella(env: JNIEnv, _: J
         huella::huella(&px, w, h).map(|x| x.to_vec())
     });
     bytes(&env, r)
+}
+
+/// Los píxeles que da Kotlin, si son `ancho` × `alto`.
+fn foto(env: &JNIEnv, pixeles: &JIntArray, ancho: jint, alto: jint) -> Option<(Vec<i32>, usize, usize)> {
+    let (w, h) = (usize::try_from(ancho).ok()?, usize::try_from(alto).ok()?);
+    if w == 0 || h == 0 || w > ampliar::LADO || h > ampliar::LADO || env.get_array_length(pixeles).ok()? as usize != w * h { return None }
+    let mut px = vec![0i32; w * h];
+    env.get_int_array_region(pixeles, 0, &mut px).ok()?;
+    Some((px, w, h))
+}
+fn enteros(env: &JNIEnv, v: Option<Vec<i32>>) -> jintArray {
+    v.and_then(|v| { let a = env.new_int_array(v.len() as i32).ok()?; env.set_int_array_region(&a, 0, &v).ok()?; Some(a.into_raw()) }).unwrap_or(std::ptr::null_mut())
+}
+
+/// «HD»: la foto a `nw` × `nh`, con los bordes más marcados (`cuanto`).
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_amplia(env: JNIEnv, _: JClass, pixeles: JIntArray, ancho: jint, alto: jint, nw: jint, nh: jint, cuanto: jfloat) -> jintArray {
+    let r = seguro(|| {
+        let (nw, nh) = (usize::try_from(nw).ok()?, usize::try_from(nh).ok()?);
+        if nw == 0 || nh == 0 || nw > ampliar::LADO || nh > ampliar::LADO { return None }
+        let (px, w, h) = foto(&env, &pixeles, ancho, alto)?;
+        Some(ampliar::amplia(&px, w, h, nw, nh, cuanto))
+    });
+    enteros(&env, r)
+}
+
+/// La foto desenfocada con radio `radio`.
+#[no_mangle]
+pub extern "system" fn Java_app_luma_gallery_data_Motor_desenfoca(env: JNIEnv, _: JClass, pixeles: JIntArray, ancho: jint, alto: jint, radio: jint) -> jintArray {
+    let r = seguro(|| { let (px, w, h) = foto(&env, &pixeles, ancho, alto)?; Some(ampliar::desenfoca(&px, w, h, radio.clamp(0, ampliar::LADO as i32) as usize)) });
+    enteros(&env, r)
 }
 
 /// BLAKE3 (32 bytes) y cuántos bytes se leyeron (8, big endian). El archivo lo abre y lo cierra Kotlin.

@@ -1,3 +1,12 @@
+# Luma 1.4.1: «HD ×2» y desenfoques mucho más rápidos
+
+> **No probado en un teléfono real.** Tiempos de un ordenador; un teléfono irá más lento.
+
+- **«HD ×2»** (de 2560×1920 a 4096×3072): de unos 3,5 s a **0,2 s**. Ahora lo hace el motor en Rust, con todos los núcleos.
+- **Desenfocar** pasa también al motor: mosaico difuminado, «Nitidez», «Ruido» y «Definición».
+- El resultado es **el mismo, píxel a píxel**: las pruebas lo comparan con las cuentas de antes.
+- Sin bibliotecas nuevas. Sin funciones nuevas: Arka usa las mismas herramientas.
+
 # Luma 1.4.0: la Bóveda, cifrada de verdad
 
 > **No probado en un teléfono real.** Pasa las pruebas en el ordenador y se usó en un emulador de Android 11 con PIN. Falta probar la

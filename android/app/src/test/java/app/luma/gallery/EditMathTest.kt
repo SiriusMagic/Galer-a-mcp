@@ -229,16 +229,29 @@ class EditMathTest {
     }
 
     @Test fun upscaleIsBicubicAndSharp() {
-        assertEquals(1f, app.luma.gallery.edit.Resample.kernel(0f), 1e-6f); assertEquals(0f, app.luma.gallery.edit.Resample.kernel(1f), 1e-6f)
-        assertEquals(0f, app.luma.gallery.edit.Resample.kernel(2.5f), 0f)
+        assertEquals(1f, OldResample.kernel(0f), 1e-6f); assertEquals(0f, OldResample.kernel(1f), 1e-6f)
+        assertEquals(0f, OldResample.kernel(2.5f), 0f)
         val flat = IntArray(16) { grey(77) }
         assertTrue(app.luma.gallery.edit.Resample.upscale(flat, 4, 4, 8, 8).all { it == grey(77) })
         val w = 20; val ramp = IntArray(w * 4) { grey(it % w * 12) }
-        val big = app.luma.gallery.edit.Resample.bicubic(ramp, w, 4, 40, 8)
+        val big = app.luma.gallery.edit.Resample.upscale(ramp, w, 4, 40, 8, amount = 0f)
         assertTrue((1 until 38).all { r(big[it]) <= r(big[it + 1]) + 1 })            // the ramp stays a ramp
         val edge = IntArray(w * 4) { if (it % w < 10) grey(60) else grey(180) }
         val sharp = app.luma.gallery.edit.Resample.upscale(edge, w, 4, 40, 8)
         assertTrue(sharp.slice(0 until 40).minOf { r(it) } < 60 && sharp.slice(0 until 40).maxOf { r(it) } > 180)   // edge contrast up
+    }
+
+    /** The Rust engine gives, pixel by pixel, what Kotlin gave: noise, edges and transparency, any size and radius. */
+    @Test fun enlargingAndBlurringAreAsBefore() {
+        val rnd = java.util.Random(5)
+        for ((w, h) in listOf(1 to 1, 2 to 2, 3 to 50, 61 to 47, 300 to 200)) {
+            val px = IntArray(w * h) { if (rnd.nextInt(5) == 0) (if (rnd.nextBoolean()) -1 else -0x1000000) else rnd.nextInt() }
+            for ((nw, nh) in listOf(2 * w to 2 * h, w + 1 to h + 7, maxOf(1, w / 2) to 3 * h)) for (amount in listOf(0f, 0.6f, 1.7f))
+                assertArrayEquals("$w×$h $nw×$nh $amount", OldResample.upscale(px, w, h, nw, nh, amount), app.luma.gallery.edit.Resample.upscale(px, w, h, nw, nh, amount))
+            for (r in listOf(0, 1, 2, 9, 70, 2500)) assertArrayEquals("$w×$h r$r", OldBlur.argb(px, w, h, r), app.luma.gallery.edit.Blur.argb(px, w, h, r))
+        }
+        assertNull(app.luma.gallery.data.Motor.enlarge(IntArray(4), 3, 3, 6, 6, 0f)); assertNull(app.luma.gallery.data.Motor.blur(IntArray(4), -1, -4, 1))
+        assertNull(app.luma.gallery.data.Motor.enlarge(IntArray(4), 2, 2, 0, 99_999, 0f))
     }
 
     @Test fun cropsCanBeCentredOrDiagonalToo() {

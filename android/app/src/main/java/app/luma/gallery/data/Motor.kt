@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 
 /**
  * The Rust engine (`android/motor`): what a photo looks like in 128 bytes, which ones look alike, the BLAKE3 of a file, and which
- * photos are closest to a phrase; and it seals and opens what is in the vault ([Vault]).
+ * photos are closest to a phrase; it enlarges and blurs in the editor; and it seals and opens what is in the vault ([Vault]).
  * It opens nothing: Kotlin gives it Android's thumbnail or a file already open. null when it could not.
  */
 internal object Motor {
@@ -14,6 +14,9 @@ internal object Motor {
     @JvmStatic private external fun contenido(fd: Int, tope: Long): ByteArray?
     @JvmStatic private external fun cercania(frase: ByteArray, fotos: ByteArray): FloatArray?
     @JvmStatic private external fun parecidas(huellas: ByteArray, ms: LongArray, capturas: ByteArray): IntArray?
+
+    @JvmStatic private external fun amplia(pixeles: IntArray, ancho: Int, alto: Int, nw: Int, nh: Int, cuanto: Float): IntArray?
+    @JvmStatic private external fun desenfoca(pixeles: IntArray, ancho: Int, alto: Int, radio: Int): IntArray?
 
     // The vault: a 16-byte seed opens; the 32-byte public key that comes from it only seals. Files are given open; -1 or null: it failed.
     @JvmStatic external fun sella(de: Int, a: Int, publica: ByteArray): Long
@@ -31,6 +34,12 @@ internal object Motor {
 
     /** The print of a thumbnail (ARGB pixels, row by row). */
     fun print(pixels: IntArray, width: Int, height: Int): ByteArray? = huella(pixels, width, height)
+
+    /** «HD»: the picture (ARGB pixels) at [nw]×[nh], its edges sharpened by [amount]. */
+    fun enlarge(pixels: IntArray, w: Int, h: Int, nw: Int, nh: Int, amount: Float): IntArray? = amplia(pixels, w, h, nw, nh, amount)
+
+    /** The picture blurred with radius [r] (three box passes); alpha is kept. */
+    fun blur(pixels: IntArray, w: Int, h: Int, r: Int): IntArray? = desenfoca(pixels, w, h, r)
 
     /** BLAKE3 of the first [limit] bytes of an open file (it stays open), and how many there were. */
     fun hash(fd: Int, limit: Long = Long.MAX_VALUE): Pair<ByteArray, Long>? =
